@@ -32,7 +32,7 @@ Duunify ei ainoastaan seuraa työn hakemista, vaan auttaa myös **tekemään sit
 | **Tyylit & Animaatiot** | Tailwind CSS, Framer Motion |
 | **Tietokanta & Auth** | Supabase (Postgres, Row Level Security, Auth, Storage) |
 | **Tekoäly (AI)** | Google Gemini API |
-| **Maksut** | Stripe |
+| **Maksut** | - |
 | **Sähköposti** | Resend (Verifioitu `duunify.com` domain) |
 | **Rate Limiting** | Upstash Redis |
 | **Kaaviot** | Recharts |
