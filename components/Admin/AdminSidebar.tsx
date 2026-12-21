@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   ShieldCheck,
   SquareActivity,
+  DollarSign,
   PanelLeftClose,
   PanelLeftOpen,
   MoreHorizontal,
@@ -24,6 +25,7 @@ const ADMIN_NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Yleiskatsaus", href: "/admin" },
   { icon: Users, label: "Käyttäjät", href: "/admin/users" },
   { icon: Briefcase, label: "Hakemukset", href: "/admin/applications" },
+  { icon: DollarSign, label: "Talous", href: "/admin/revenue" },
   { icon: SquareActivity, label: "Tapahtumaloki", href: "/admin/logs" },
 ];
 
@@ -77,6 +79,7 @@ export default function AdminSidebar({ adminName }: { adminName: string }) {
   // --- MOBIILI: Kiinteä alanavigaatio ja "Lisää"-arkki ---
   if (isMobile) {
     const primaryItems = ADMIN_NAV_ITEMS.slice(0, 3);
+    const overflowItems = ADMIN_NAV_ITEMS.slice(3);
 
     return (
       <>
@@ -144,18 +147,24 @@ export default function AdminSidebar({ adminName }: { adminName: string }) {
               </div>
 
               <div className="space-y-1 mb-4">
-                <Link
-                  href="/admin/logs"
-                  className={`flex items-center gap-3 px-3 py-3 rounded-xl transition ${
-                    pathname === "/admin/logs"
-                      ? "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-medium"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                  }`}
-                  onClick={() => setShowMore(false)}
-                >
-                  <SquareActivity size={18} />
-                  <span className="text-sm">Tapahtumaloki</span>
-                </Link>
+                {overflowItems.map((item) => {
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex items-center gap-3 px-3 py-3 rounded-xl transition ${
+                        active
+                          ? "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-medium"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                      }`}
+                      onClick={() => setShowMore(false)}
+                    >
+                      <item.icon size={18} />
+                      <span className="text-sm">{item.label}</span>
+                    </Link>
+                  );
+                })}
 
                 <button
                   onClick={() => {
@@ -186,7 +195,9 @@ export default function AdminSidebar({ adminName }: { adminName: string }) {
                   <p className="font-medium text-slate-900 dark:text-slate-200 truncate text-sm">
                     {adminName}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Järjestelmänvalvoja</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    Järjestelmänvalvoja
+                  </p>
                 </div>
               </div>
             </div>
@@ -213,7 +224,9 @@ export default function AdminSidebar({ adminName }: { adminName: string }) {
               <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
                 Duunify Admin
               </h1>
-              <p className="text-xs text-slate-400 truncate max-w-[140px]">{adminName}</p>
+              <p className="text-xs text-slate-400 truncate max-w-[140px]">
+                {adminName}
+              </p>
             </div>
           )}
         </div>

@@ -223,7 +223,7 @@ export default function ActivityHeatmap({
         <div className="relative h-6 flex gap-[6px]">
           {uniqueMonths.map((month) => (
             <div
-              key={month.index}
+              key={`${month.label}-${month.index}`}
               className="absolute text-[11px] font-semibold text-slate-400 dark:text-slate-500"
               style={{
                 left: `${month.index * (20 + 6)}px`,
@@ -244,12 +244,12 @@ export default function ActivityHeatmap({
           <div></div>
         </div>
 
-        <div className="grid grid-flow-col grid-rows-7 auto-cols-max gap-[6px] h-[176px] items-center">
-          {cells.map((cell, idx) => {
+       <div className="grid grid-flow-col grid-rows-7 auto-cols-max gap-[6px] h-[176px] items-center">
+          {cells.map((cell) => {
             if (cell.isFuture) {
               return (
                 <div
-                  key={idx}
+                  key={cell.dateString}
                   className="w-5 h-5 bg-transparent border border-transparent pointer-events-none shrink-0"
                 />
               );
@@ -257,7 +257,7 @@ export default function ActivityHeatmap({
 
             return (
               <div
-                key={idx}
+                key={cell.dateString}
                 title={`${cell.dateString}: ${cell.count} aktiviteettia`}
                 className="w-5 h-5 rounded-[5px] transition-all hover:scale-105 cursor-pointer shrink-0"
                 style={{
