@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import { translateAuthError } from "@/lib/auth-errors";
+import { Eye, EyeOff } from "lucide-react";
 import { loginAction, registerAction } from "./actions";
 import { createLog } from "@/lib/logger";
 
@@ -31,12 +32,10 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // Paketoidaan sähköposti ja salasana FormData-muotoon palvelinta varten
       const formData = new FormData();
       formData.append("email", email);
       formData.append("password", password);
 
-      // Kutsutaan Server Actionia
       const result = await loginAction(formData);
 
       if (result?.isBanned) {
@@ -63,13 +62,13 @@ export default function LoginPage() {
     }
   }
 
-async function register() {
-  if (loading) return;
-  
-  if (!fullName.trim()) {
-    toast.error("Syötä koko nimesi.");
-    return;
-  }
+  async function register() {
+    if (loading) return;
+
+    if (!fullName.trim()) {
+      toast.error("Syötä koko nimesi.");
+      return;
+    }
 
     if (!meetsRequirements) {
       toast.error("Salasana ei täytä turvallisuusvaatimuksia.");
@@ -84,12 +83,11 @@ async function register() {
     setLoading(true);
 
     try {
-      // Package data into FormData for Server Action
       const formData = new FormData();
       formData.append("email", email);
       formData.append("password", password);
       formData.append("fullName", fullName);
-      formData.append("company_website", honeypot); // Honeypot field
+      formData.append("company_website", honeypot);
 
       const result = await registerAction(formData);
 
@@ -218,21 +216,26 @@ async function register() {
                 >
                   <TextField
                     label="Sähköpostiosoite"
+                    name="email"
+                    autoComplete="email"
                     type="email"
                     placeholder="etunimi@yritys.fi"
                     value={email}
                     onChange={setEmail}
+                    required
                   />
                   <TextField
                     label="Salasana"
+                    name="password"
+                    autoComplete="current-password"
                     type="password"
                     placeholder="••••••••"
                     value={password}
                     onChange={setPassword}
+                    required
                   />
                   <PrimaryButton
                     label="Kirjaudu sisään"
-                    onClick={login}
                     loading={loading}
                   />
                 </form>
@@ -283,25 +286,34 @@ async function register() {
 
                   <TextField
                     label="Koko nimi *"
+                    name="fullName"
+                    autoComplete="name"
                     type="text"
                     placeholder="Maija Meikäläinen"
                     value={fullName}
                     onChange={setFullName}
+                    required
                   />
                   <TextField
                     label="Sähköpostiosoite"
+                    name="email"
+                    autoComplete="email"
                     type="email"
                     placeholder="sinun@sähköposti.fi"
                     value={email}
                     onChange={setEmail}
+                    required
                   />
                   <div>
                     <TextField
                       label="Salasana"
+                      name="password"
+                      autoComplete="new-password"
                       type="password"
                       placeholder="Vähintään 8 merkkiä"
                       value={password}
                       onChange={setPassword}
+                      required
                     />
                     {password.length > 0 && (
                       <PasswordStrengthMeter
@@ -318,9 +330,10 @@ async function register() {
 
                   <PrimaryButton
                     label="Luo tunnus"
-                    onClick={register}
                     loading={loading}
-                    disabled={!fullName.trim() || !acceptTerms || !meetsRequirements}
+                    disabled={
+                      !fullName.trim() || !acceptTerms || !meetsRequirements
+                    }
                   />
                 </form>
                 <SwitchLine
@@ -347,7 +360,7 @@ async function register() {
   );
 }
 
-/* ---------------------------- Alakomponentit ennallaan ---------------------------- */
+/* ---------------------------- Alakomponentit ---------------------------- */
 
 function getPasswordStrength(password: string) {
   const checks = {
@@ -530,7 +543,9 @@ function BrandPanel({
       </div>
       <div className="relative z-10">{footer}</div>
       <div
-        className={`absolute bottom-8 ${side === "left" ? "right-8" : "left-8"} hidden md:flex`}
+        className={`absolute bottom-8 ${
+          side === "left" ? "right-8" : "left-8"
+        } hidden md:flex`}
       >
         <div className="w-16 h-16 rounded-full border border-dashed border-amber-300/30 flex items-center justify-center rotate-[-12deg] hover:rotate-[0deg] transition-transform duration-700">
           <span className="duunify-mono text-[8px] tracking-widest text-amber-300/50 text-center leading-tight select-none">
@@ -559,7 +574,6 @@ function Perforation({ side }: { side: "left" | "right" }) {
   );
 }
 
-/* FormShell, GoogleButton, Divider, TextField, PrimaryButton, SwitchLine, Quote, StatsRow pysyvät ennallaan... */
 function FormShell({
   heading,
   sub,
@@ -598,7 +612,7 @@ function GoogleButton({
       type="button"
       onClick={onClick}
       disabled={loading}
-      className="w-full h-12 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-all font-semibold text-[14px] text-slate-700 flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm active:scale-[0.995]"
+      className="w-full h-12 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-all font-semibold text-[14px] text-slate-700 flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm active:scale-[0.995] cursor-pointer"
     >
       {loading ? (
         <span className="w-[18px] h-[18px] rounded-full border-2 border-slate-300 border-t-slate-600 animate-spin" />
@@ -644,50 +658,74 @@ function Divider({ label }: { label: string }) {
 
 function TextField({
   label,
+  name,
+  autoComplete,
   type,
   placeholder,
   value,
   onChange,
+  required = false,
 }: {
   label: string;
+  name?: string;
+  autoComplete?: string;
   type: string;
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
+  required?: boolean;
 }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === "password";
+  const resolvedType = isPassword && showPassword ? "text" : type;
+
   return (
     <label className="block">
       <span className="text-[12.5px] font-semibold text-slate-600 mb-1.5 block tracking-wide">
         {label}
       </span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        type={type}
-        placeholder={placeholder}
-        className="w-full h-12 rounded-xl bg-slate-50/70 px-4 text-[14px] text-slate-900 placeholder:text-slate-400/80 border border-slate-100 focus:border-[#A5A1F5] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#6D67F2]/10 transition-all duration-200"
-      />
+      <div className="relative">
+        <input
+          name={name}
+          autoComplete={autoComplete}
+          required={required}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          type={resolvedType}
+          placeholder={placeholder}
+          className={`w-full h-12 rounded-xl bg-slate-50/70 px-4 ${
+            isPassword ? "pr-12" : ""
+          } text-base sm:text-[14px] text-slate-900 placeholder:text-slate-400/80 border border-slate-100 focus:border-[#A5A1F5] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#6D67F2]/10 transition-all duration-200`}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Piilota salasana" : "Näytä salasana"}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        )}
+      </div>
     </label>
   );
 }
 
 function PrimaryButton({
   label,
-  onClick,
   loading,
   disabled = false,
 }: {
   label: string;
-  onClick: () => void;
   loading: boolean;
   disabled?: boolean;
 }) {
   return (
     <button
-      onClick={onClick}
       disabled={loading || disabled}
       type="submit"
-      className="w-full h-12 rounded-xl text-white font-bold text-[14px] transition-all active:scale-[0.985] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 shadow-[0_4px_12px_rgba(109,103,242,0.2)] hover:shadow-[0_6px_16px_rgba(109,103,242,0.3)]"
+      className="w-full h-12 rounded-xl text-white font-bold text-[14px] transition-all active:scale-[0.985] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 shadow-[0_4px_12px_rgba(109,103,242,0.2)] hover:shadow-[0_6px_16px_rgba(109,103,242,0.3)] cursor-pointer"
       style={{ background: "linear-gradient(135deg, #6D67F2, #5750E0)" }}
     >
       {loading ? "Odota..." : label}
@@ -710,7 +748,7 @@ function SwitchLine({
       <button
         type="button"
         onClick={onClick}
-        className="font-semibold text-[#6D67F2] hover:text-[#5750E0] hover:underline transition-colors focus:outline-none focus:underline"
+        className="font-semibold text-[#6D67F2] hover:text-[#5750E0] hover:underline transition-colors focus:outline-none focus:underline cursor-pointer"
       >
         {action}
       </button>
