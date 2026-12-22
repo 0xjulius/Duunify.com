@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { translateAuthError } from "@/lib/auth-errors";
-import { X } from "lucide-react";
+import { X, Eye, EyeOff } from "lucide-react";
 import { loginAction, registerAction } from "@/app/login/actions";
 import { createLog } from "@/lib/logger";
 
@@ -31,6 +31,20 @@ export default function LoginModal({
 
   // Honeypot-kentän tila boteille
   const [honeypot, setHoneypot] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -88,7 +102,7 @@ export default function LoginModal({
       toast.error("Syötä koko nimesi.");
       return;
     }
-    
+
     if (!meetsRequirements) {
       toast.error(
         "Salasana ei täytä turvallisuusvaatimuksia. Tarkista vaatimukset alta."
@@ -205,7 +219,7 @@ export default function LoginModal({
           type="button"
           onClick={onClose}
           aria-label="Sulje"
-          className="absolute -top-3 -right-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-white dark:hover:bg-slate-700 dark:ring-slate-700 dark:bg-slate-800 dark:text-slate-300 text-slate-600 shadow-lg ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900 active:scale-95"
+          className="absolute top-3 right-3 sm:-top-3 sm:-right-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 shadow-lg ring-1 ring-slate-200 dark:ring-slate-700 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 active:scale-95 cursor-pointer"
         >
           <X size={20} strokeWidth={2.5} />
         </button>
@@ -233,8 +247,8 @@ export default function LoginModal({
 
             <div className="relative p-6 sm:p-8 md:p-12 flex flex-col justify-center">
               <Perforation side="left" />
-              
-              <div className="w-full max-w-sm mx-auto md:hidden mb-6 text-xl font-bold tracking-tight text-slate-900 dark:text-white hover:opacity-90 transition">
+
+              <div className="w-full max-w-sm mx-auto md:hidden mb-6 pr-10 text-xl font-bold tracking-tight text-slate-900 dark:text-white hover:opacity-90 transition">
                 <span className="bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent">
                   Duunify.
                 </span>
@@ -259,21 +273,26 @@ export default function LoginModal({
                 >
                   <TextField
                     label="Sähköpostiosoite"
+                    name="email"
+                    autoComplete="email"
                     type="email"
-                    placeholder="Syötä sähköpostiosoitteesi.."
+                    placeholder="Syötä sähköpostiosoitteesi"
                     value={email}
                     onChange={setEmail}
+                    required
                   />
                   <TextField
                     label="Salasana"
+                    name="password"
+                    autoComplete="current-password"
                     type="password"
                     placeholder="••••••••"
                     value={password}
                     onChange={setPassword}
+                    required
                   />
                   <PrimaryButton
                     label="Kirjaudu sisään"
-                    onClick={login}
                     loading={loading}
                     redirecting={isRedirecting}
                   />
@@ -296,8 +315,8 @@ export default function LoginModal({
           >
             <div className="relative p-6 sm:p-8 md:p-12 flex flex-col justify-center order-2 md:order-1">
               <Perforation side="right" />
-              
-              <div className="w-full max-w-sm mx-auto md:hidden mb-6 text-xl font-bold tracking-tight text-slate-900 dark:text-white hover:opacity-90 transition">
+
+              <div className="w-full max-w-sm mx-auto md:hidden mb-6 pr-10 text-xl font-bold tracking-tight text-slate-900 dark:text-white hover:opacity-90 transition">
                 <span className="bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent">
                   Duunify.
                 </span>
@@ -333,25 +352,34 @@ export default function LoginModal({
 
                   <TextField
                     label="Koko nimi *"
+                    name="fullName"
+                    autoComplete="name"
                     type="text"
                     placeholder="Maija Meikäläinen"
                     value={fullName}
                     onChange={setFullName}
+                    required
                   />
                   <TextField
                     label="Sähköpostiosoite"
+                    name="email"
+                    autoComplete="email"
                     type="email"
                     placeholder="etunimi@yritys.fi"
                     value={email}
                     onChange={setEmail}
+                    required
                   />
                   <div>
                     <TextField
                       label="Salasana"
+                      name="password"
+                      autoComplete="new-password"
                       type="password"
                       placeholder="Vähintään 8 merkkiä"
                       value={password}
                       onChange={setPassword}
+                      required
                     />
                     {password.length > 0 && (
                       <PasswordStrengthMeter
@@ -368,10 +396,11 @@ export default function LoginModal({
 
                   <PrimaryButton
                     label="Luo tunnus"
-                    onClick={register}
                     loading={loading}
                     redirecting={isRedirecting}
-                    disabled={!fullName.trim() || !acceptTerms || !meetsRequirements}
+                    disabled={
+                      !fullName.trim() || !acceptTerms || !meetsRequirements
+                    }
                   />
                 </form>
                 {!isRedirecting && (
@@ -577,7 +606,9 @@ function BrandPanel({
       <div className="relative z-10">{footer}</div>
 
       <div
-        className={`absolute bottom-8 ${side === "left" ? "right-8" : "left-8"} hidden md:flex`}
+        className={`absolute bottom-8 ${
+          side === "left" ? "right-8" : "left-8"
+        } hidden md:flex`}
       >
         <div className="w-16 h-16 rounded-full border border-dashed border-amber-300/40 flex items-center justify-center rotate-[-12deg]">
           <span className="duunify-mono text-[8px] tracking-widest text-amber-300/60 text-center leading-tight">
@@ -640,7 +671,7 @@ function GoogleButton({
       type="button"
       onClick={onClick}
       disabled={loading}
-      className="w-full h-12 rounded-xl border border-slate-200 hover:bg-slate-50 dark:border-slate-700 transition-colors font-semibold text-[14px] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed"
+      className="w-full h-12 rounded-xl border border-slate-200 hover:bg-slate-50 dark:border-slate-700 transition-colors font-semibold text-[14px] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
     >
       {loading ? (
         <span className="w-[18px] h-[18px] rounded-full border-2 border-slate-300 border-t-slate-600 animate-spin" />
@@ -686,42 +717,67 @@ function Divider({ label }: { label: string }) {
 
 function TextField({
   label,
+  name,
+  autoComplete,
   type,
   placeholder,
   value,
   onChange,
+  required = false,
 }: {
   label: string;
+  name?: string;
+  autoComplete?: string;
   type: string;
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
+  required?: boolean;
 }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === "password";
+  const resolvedType = isPassword && showPassword ? "text" : type;
+
   return (
     <label className="block">
       <span className="text-[12.5px] font-medium text-slate-600 dark:text-slate-400 mb-1.5 block">
         {label}
       </span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        type={type}
-        placeholder={placeholder}
-        className="w-full h-12 rounded-xl bg-slate-50 dark:bg-slate-800 px-4 text-[14px] text-slate-900 placeholder:text-slate-400 border border-transparent focus:border-[#A5A1F5] dark:text-white focus:bg-white focus:outline-none dark:placeholder:text-slate-500 focus:ring-2 focus:ring-[#6D67F2]/15 dark:focus:bg-slate-950 transition"
-      />
+      <div className="relative">
+        <input
+          name={name}
+          autoComplete={autoComplete}
+          required={required}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          type={resolvedType}
+          placeholder={placeholder}
+          className={`w-full h-12 rounded-xl bg-slate-50 dark:bg-slate-800 px-4 ${
+            isPassword ? "pr-12" : ""
+          } text-base sm:text-[14px] text-slate-900 placeholder:text-slate-400 border border-transparent focus:border-[#A5A1F5] dark:text-white focus:bg-white focus:outline-none dark:placeholder:text-slate-500 focus:ring-2 focus:ring-[#6D67F2]/15 dark:focus:bg-slate-950 transition`}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Piilota salasana" : "Näytä salasana"}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition cursor-pointer"
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        )}
+      </div>
     </label>
   );
 }
 
 function PrimaryButton({
   label,
-  onClick,
   loading,
   redirecting,
   disabled = false,
 }: {
   label: string;
-  onClick: () => void;
   loading: boolean;
   redirecting?: boolean;
   disabled?: boolean;
@@ -729,24 +785,21 @@ function PrimaryButton({
   return (
     <div className="w-full">
       <button
-        onClick={onClick}
         disabled={loading || redirecting || disabled}
         type="submit"
-        className="w-full h-12 rounded-xl text-white font-bold text-[14px] transition-transform active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        className="w-full h-12 rounded-xl text-white font-bold text-[14px] transition-transform active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
         style={{ background: "linear-gradient(135deg, #6D67F2, #5750E0)" }}
       >
-        {redirecting ? (
-          "Ohjataan dashboardiin..."
-        ) : loading ? (
-          "Odota..."
-        ) : (
-          label
-        )}
+        {redirecting
+          ? "Ohjataan dashboardiin..."
+          : loading
+            ? "Odota..."
+            : label}
       </button>
       {redirecting && (
         <div className="text-center mt-3 text-[13px] text-slate-500 dark:text-slate-400">
-          <a 
-            href="/dashboard" 
+          <a
+            href="/dashboard"
             className="text-[#6D67F2] hover:text-[#5750E0] hover:underline font-semibold"
           >
             Tai jatka tästä
@@ -772,7 +825,7 @@ function SwitchLine({
       <button
         type="button"
         onClick={onClick}
-        className="font-semibold text-[#6D67F2] hover:text-[#5750E0] hover:underline"
+        className="font-semibold text-[#6D67F2] hover:text-[#5750E0] hover:underline cursor-pointer"
       >
         {action}
       </button>
