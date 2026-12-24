@@ -19,14 +19,25 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+const DIALOG_SELECTOR =
+  '[role="dialog"], [data-slot="dialog-content"], [data-radix-dialog-content]';
+
 export default function Header() {
   const [user, setUser] = useState<any>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [hideHeader, setHideHeader] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { showLogout } = useModal();
 
   const headerRef = useRef<HTMLElement | null>(null);
-  const scrollPositionsRef = useRef<WeakMap<EventTarget, number>>(new WeakMap());
+  const scrollPositionsRef = useRef<WeakMap<EventTarget, number>>(
+    new WeakMap(),
+  );
+  const isDialogOpenRef = useRef(false);
+
+  useEffect(() => {
+    isDialogOpenRef.current = isDialogOpen;
+  }, [isDialogOpen]);
 
   useEffect(() => {
     async function fetchUser() {
@@ -40,6 +51,24 @@ export default function Header() {
     }
 
     fetchUser();
+  }, []);
+
+  useEffect(() => {
+    const syncDialogState = () => {
+      const open = Boolean(document.querySelector(DIALOG_SELECTOR));
+      isDialogOpenRef.current = open;
+      setIsDialogOpen(open);
+    };
+
+    syncDialogState();
+
+    const observer = new MutationObserver(syncDialogState);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -61,6 +90,17 @@ export default function Header() {
     };
 
     const handleScroll = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+
+      // Jos dialogi on auki tai scroll-tapahtuma tulee dialogin sisältä,
+      // älä muuta hideHeader-tilaa lainkaan.
+      if (
+        isDialogOpenRef.current ||
+        (target instanceof Element && target.closest(DIALOG_SELECTOR))
+      ) {
+        return;
+      }
+
       const activeEl = document.activeElement;
       if (
         headerRef.current &&
@@ -104,13 +144,17 @@ export default function Header() {
     user?.email?.split("@")[0] ||
     "Käyttäjä";
 
+  const effectivelyHidden = hideHeader;
+
   return (
     <>
       <header
         ref={headerRef}
         className={`h-20 w-full bg-white/80 dark:bg-[#12141c]/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-4 flex items-center justify-between sticky top-0 z-40 transition-transform duration-300 ease-out will-change-transform ${
-          hideHeader ? "-translate-y-full pointer-events-none" : "translate-y-0"
-        }`}
+          effectivelyHidden
+            ? "-translate-y-full pointer-events-none"
+            : "translate-y-0"
+        } ${isDialogOpen && hideHeader ? "hidden" : ""}`}
       >
         <div className="flex items-center gap-2 sm:gap-4 shrink-0">
           <Link
@@ -163,7 +207,10 @@ export default function Header() {
                 </span>
               </div>
 
-              <ChevronDown size={16} className="text-slate-400 hidden sm:block ml-0.5" />
+              <ChevronDown
+                size={16}
+                className="text-slate-400 hidden sm:block ml-0.5"
+              />
             </DropdownMenuTrigger>
 
             <DropdownMenuContent
