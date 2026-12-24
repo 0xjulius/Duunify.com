@@ -69,7 +69,7 @@ export function DocumentHeader({
 
       <div className="flex flex-col justify-between pl-[120px]">
         <p className="font-bold text-slate-900 dark:text-white print:text-black">
-          Saatekirje
+          Työhakemus
         </p>
         <p className="mt-auto">{new Date().toLocaleDateString("fi-FI")}</p>
       </div>

@@ -8,7 +8,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
   const steps = [
     { number: 1, label: "Valitse työpaikka" },
     { number: 2, label: "Tarkista asiakirjat" },
-    { number: 3, label: "Luo saatekirje" },
+    { number: 3, label: "Luo työhakemus" },
   ];
 
   return (

@@ -21,7 +21,7 @@ export function JobAssistantHeader() {
 
       <p className="max-w-2xl text-slate-600 dark:text-slate-400 leading-relaxed">
         Valitse tallentamasi työpaikkailmoitus. Duunify käyttää ilmoitusta,
-        CV:täsi ja pohjasaatekirjettäsi räätälöidyn saatekirjeen muodostamiseen.
+        CV:täsi ja pohjahakemusta räätälöidyn työhakemuksen muodostamiseen.
       </p>
     </div>
   );

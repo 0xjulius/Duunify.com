@@ -2,7 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Building2, MapPin, Briefcase, ExternalLink, Sparkles, ArrowRight, X, Coins } from "lucide-react";
+import {
+  Building2,
+  MapPin,
+  Briefcase,
+  ExternalLink,
+  Sparkles,
+  ArrowRight,
+  X,
+  Coins,
+  CheckCircle2,
+  RefreshCw,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export type Application = {
@@ -15,6 +26,7 @@ export type Application = {
   job_description?: string;
   job_url?: string;
   company_logo?: string;
+  cover_letter?: string | null;
 };
 
 interface JobHeaderProps {
@@ -25,6 +37,9 @@ interface JobHeaderProps {
 
 export function JobHeader({ job, failedLogo, onLogoError }: JobHeaderProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+
+  const hasExistingLetter = Boolean(job.cover_letter && job.cover_letter.trim().length > 0);
+  const resultHref = `/job-assistant/${job.id}/result`;
 
   return (
     <>
@@ -89,15 +104,37 @@ export function JobHeader({ job, failedLogo, onLogoError }: JobHeaderProps) {
             </div>
           </div>
 
-          <div className="shrink-0 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
-            <button
-              onClick={() => setIsConfirmOpen(true)}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-lg shadow-indigo-600/20 transition cursor-pointer"
-            >
-              <Sparkles size={18} />
-              Räätälöi saatekirje
-              <ArrowRight size={17} />
-            </button>
+          <div className="shrink-0 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row lg:flex-col gap-2.5">
+            {hasExistingLetter ? (
+              <>
+                <Link
+                  href={resultHref}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-lg shadow-emerald-600/20 transition cursor-pointer"
+                >
+                  <CheckCircle2 size={18} />
+                  Avaa räätälöity hakemus
+                  <ArrowRight size={17} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmOpen(true)}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold transition cursor-pointer"
+                >
+                  <RefreshCw size={15} />
+                  Luo uusi versio
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsConfirmOpen(true)}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-lg shadow-indigo-600/20 transition cursor-pointer"
+              >
+                <Sparkles size={18} />
+                Räätälöi hakemus
+                <ArrowRight size={17} />
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -124,9 +161,14 @@ export function JobHeader({ job, failedLogo, onLogoError }: JobHeaderProps) {
             >
               <div className="flex items-center justify-between mb-5">
                 <div className="h-12 w-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-inner">
-                  <Sparkles size={24} />
+                  {hasExistingLetter ? (
+                    <RefreshCw size={22} />
+                  ) : (
+                    <Sparkles size={24} />
+                  )}
                 </div>
                 <button
+                  type="button"
                   onClick={() => setIsConfirmOpen(false)}
                   className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
@@ -136,20 +178,58 @@ export function JobHeader({ job, failedLogo, onLogoError }: JobHeaderProps) {
 
               <div className="space-y-2 mb-6">
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                  Räätälöi ammattimainen saatekirje
+                  {hasExistingLetter
+                    ? "Tälle työpaikalle on jo räätälöity hakemus"
+                    : "Räätälöi ammattimainen hakemus"}
                 </h3>
                 <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Tekoäly luo räätälöidyn ja kohdennetun saatekirjeen yritykselle{" "}
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{job.company}</span>{" "}
-                  tehtävään{" "}
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{job.job_title}</span>.
+                  {hasExistingLetter ? (
+                    <>
+                      Yritykselle{" "}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {job.company}
+                      </span>{" "}
+                      tehtävään{" "}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {job.job_title}
+                      </span>{" "}
+                      on tallennettu hakemus. Voit avata sen tai luoda uuden
+                      version, joka korvaa aiemman.
+                    </>
+                  ) : (
+                    <>
+                      Tekoäly luo räätälöidyn ja kohdennetun hakemuskirjeen
+                      yritykselle{" "}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {job.company}
+                      </span>{" "}
+                      tehtävään{" "}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {job.job_title}
+                      </span>
+                      .
+                    </>
+                  )}
                 </p>
               </div>
 
               <div className="flex items-center gap-3 p-4 mb-6 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 text-amber-900 dark:text-amber-300">
-                <Coins size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                <Coins
+                  size={20}
+                  className="shrink-0 text-amber-600 dark:text-amber-400"
+                />
                 <span className="text-xs sm:text-sm font-medium">
-                  Tämän toiminnon käyttö maksaa <strong className="font-bold">yhden (1) AI-krediitin</strong>.
+                  {hasExistingLetter ? (
+                    <>
+                      Uuden version luominen maksaa{" "}
+                      <strong className="font-bold">yhden (1) AI-krediitin</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Tämän toiminnon käyttö maksaa{" "}
+                      <strong className="font-bold">yhden (1) AI-krediitin</strong>.
+                    </>
+                  )}
                 </span>
               </div>
 
@@ -162,12 +242,18 @@ export function JobHeader({ job, failedLogo, onLogoError }: JobHeaderProps) {
                   Peruuta
                 </button>
                 <Link
-                  href={`/job-assistant/${job.id}/result`}
+                  href={
+                    hasExistingLetter
+                      ? `${resultHref}?regenerate=1`
+                      : resultHref
+                  }
                   onClick={() => setIsConfirmOpen(false)}
                   className="w-full sm:w-1/2 inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-2xl transition shadow-lg shadow-indigo-600/25 active:scale-95 cursor-pointer text-center"
                 >
                   <Sparkles size={16} />
-                  Kyllä, aloita räätälöinti
+                  {hasExistingLetter
+                    ? "Kyllä, luo uusi versio"
+                    : "Kyllä, aloita räätälöinti"}
                 </Link>
               </div>
             </motion.div>

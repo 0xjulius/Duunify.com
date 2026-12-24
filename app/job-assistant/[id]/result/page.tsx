@@ -348,11 +348,11 @@ export default function ResultPage({
 
               <div>
                 <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 mb-1">
-                  Saatekirje
+                  Työhakemus
                 </p>
 
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                  Hakemuksesi saatekirje
+                  Hakemuksen generointi
                 </h1>
               </div>
             </div>

@@ -305,7 +305,7 @@ export default function GenerateCoverLetterPage({
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-base transition shadow-xl shadow-indigo-600/25 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Sparkles size={20} />
-                Generoi saatekirje Geminillä (1 krediitti)
+                Generoi hakemus Geminillä (1 krediitti)
               </button>
               {profile?.ai_credits !== undefined && profile.ai_credits <= 0 && (
                 <p className="text-xs text-rose-500 mt-2">Krediitit ovat loppuneet.</p>
@@ -328,7 +328,7 @@ export default function GenerateCoverLetterPage({
               <div className="flex items-center justify-between mb-4 pb-4 border-b border-slate-200 dark:border-[#1F2937]">
                 <div className="flex items-center gap-2 font-bold text-base">
                   <Sparkles size={18} className="text-indigo-600" />
-                  Valmis saatekirje
+                  Valmis hakemus
                 </div>
                 <div className="flex items-center gap-2">
                   <button

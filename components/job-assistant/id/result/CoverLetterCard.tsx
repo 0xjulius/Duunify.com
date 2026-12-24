@@ -15,10 +15,10 @@ const GENERATING_STEPS = [
   "Yhdistetään osaamisesi työnantajan tarpeisiin...",
   "Rakennetaan vakuuttavaa aloitusta...",
   "Muotoillaan perusteluja sille, miksi sovit tehtävään...",
-  "Kirjoitetaan kohdennettua saatekirjettä...",
+  "Kirjoitetaan kohdennettua työhakemusta...",
   "Hiotaan sävyä, sujuvuutta ja kieliasua...",
   "Tarkistetaan, että kokonaisuus pysyy luontevana...",
-  "Viimeistellään saatekirjettä valmiiksi...",
+  "Viimeistellään työhakemusta valmiiksi...",
 ];
 
 const STEP_INTERVAL_MS = 5000;
@@ -78,12 +78,15 @@ export function CoverLetterCard({
           </div>
 
           <div>
-            <h2 className="font-bold">Saatekirje</h2>
+            <h2 className="font-bold">Työhakemus</h2>
           </div>
         </div>
       </div>
 
-      <article className="px-6 sm:px-10 py-8 sm:py-10 print:p-0 print:m-0 print:text-black font-[Helvetica,Arial,sans-serif]">
+      <article
+        lang="fi"
+        className="px-6 sm:px-10 py-8 sm:py-10 print:p-0 print:m-0 print:text-black font-[Helvetica,Arial,sans-serif]"
+      >
         <DocumentHeader
           isEditing={isEditingHeader}
           fullName={editFullName}
@@ -119,7 +122,7 @@ export function CoverLetterCard({
             <CoverLetterSkeleton />
           </div>
         ) : generatedLetter ? (
-          <div className="max-w-2xl mx-auto space-y-6 text-base leading-relaxed text-slate-700 dark:text-slate-300 print:text-black print:text-[12pt] print:leading-[1.5] print:font-[Helvetica,Arial,sans-serif] [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-slate-900 [&_h1]:dark:text-white [&_h1]:print:text-black [&_h1]:mt-6 [&_h1]:mb-3 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:dark:text-white [&_h2]:print:text-black [&_h2]:mt-6 [&_h2]:mb-2 [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:dark:text-white [&_h3]:print:text-black [&_h3]:mt-4 [&_strong]:font-semibold [&_strong]:text-slate-900 [&_strong]:dark:text-white [&_strong]:print:text-black [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-4">
+          <div className="max-w-2xl mx-auto space-y-6 text-base leading-relaxed text-left text-slate-700 dark:text-slate-300 print:text-black print:text-[12pt] print:leading-[1.5] print:font-[Helvetica,Arial,sans-serif] [&_h1]:!text-left [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-slate-900 [&_h1]:dark:text-white [&_h1]:print:text-black [&_h1]:mt-6 [&_h1]:mb-3 [&_h2]:!text-left [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:dark:text-white [&_h2]:print:text-black [&_h2]:mt-6 [&_h2]:mb-2 [&_h3]:!text-left [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:dark:text-white [&_h3]:print:text-black [&_h3]:mt-4 [&_strong]:font-semibold [&_strong]:text-slate-900 [&_strong]:dark:text-white [&_strong]:print:text-black [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-2 [&_ul]:!text-left [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:!text-left [&_li]:!text-left [&_li]:[text-align:left] [&_li_p]:!text-left [&_li_p]:[text-align:left] [&_li_p]:mb-0 [&_li_strong]:!text-left [&>p]:mb-4 [&>p]:text-justify [&>p]:[text-justify:inter-word] [&>p]:hyphens-auto">
             <ReactMarkdown
               components={{
                 h2: ({ children, ...props }) => {
@@ -128,11 +131,12 @@ export function CoverLetterCard({
                   return (
                     <h2
                       {...props}
-                      style={
-                        isTarget
+                      style={{
+                        textAlign: "left",
+                        ...(isTarget
                           ? { breakBefore: "page", pageBreakBefore: "always" }
-                          : undefined
-                      }
+                          : {}),
+                      }}
                     >
                       {children}
                     </h2>
@@ -144,14 +148,39 @@ export function CoverLetterCard({
                   return (
                     <h3
                       {...props}
-                      style={
-                        isTarget
+                      style={{
+                        textAlign: "left",
+                        ...(isTarget
                           ? { breakBefore: "page", pageBreakBefore: "always" }
-                          : undefined
-                      }
+                          : {}),
+                      }}
                     >
                       {children}
                     </h3>
+                  );
+                },
+                ul: ({ children, ...props }) => (
+                  <ul {...props} style={{ textAlign: "left" }}>
+                    {children}
+                  </ul>
+                ),
+                li: ({ children, ...props }) => (
+                  <li {...props} style={{ textAlign: "left" }}>
+                    {children}
+                  </li>
+                ),
+                p: ({ children, node, ...props }) => {
+                  const isInsideList =
+                    node?.position && false; // käytetään alleolevaa tarkistusta
+                  return (
+                    <p
+                      {...props}
+                      className={
+                        props.className ?? undefined
+                      }
+                    >
+                      {children}
+                    </p>
                   );
                 },
               }}
@@ -159,8 +188,8 @@ export function CoverLetterCard({
               {generatedLetter}
             </ReactMarkdown>
 
-            <div className="pt-2 mt-4">
-              <p className="m-0 p-0 leading-tight text-slate-700 dark:text-slate-300 print:text-black">
+            <div className="pt-2 mt-4 text-left">
+              <p className="!text-left m-0 p-0 leading-tight text-slate-700 dark:text-slate-300 print:text-black">
                 Ystävällisin terveisin,
                 <br />
                 <strong className="font-semibold text-slate-900 dark:text-white print:text-black">
@@ -176,7 +205,7 @@ export function CoverLetterCard({
           </div>
         ) : (
           <div className="py-12 text-center text-slate-400">
-            <p className="text-sm">Ei saatekirjettä saatavilla.</p>
+            <p className="text-sm">Ei hakemusta saatavilla.</p>
             {error && <p className="text-xs text-red-500 mt-2">{error}</p>}
             <button
               onClick={onRegenerate}

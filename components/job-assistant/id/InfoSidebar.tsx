@@ -17,7 +17,7 @@ export function InfoSidebar() {
 
             <p className="text-sm text-indigo-800/70 dark:text-indigo-200/70 mt-2 leading-relaxed">
               Duunify analysoi työpaikkailmoituksen ja vertaa sitä CV:si
-              sekä nykyisen saatekirjeesi sisältöön.
+              sekä nykyisen hakemuksen sisältöön.
             </p>
           </div>
         </div>
@@ -40,7 +40,7 @@ export function InfoSidebar() {
           <div className="flex gap-3 text-sm">
             <FileText size={17} className="text-indigo-500 mt-0.5 shrink-0" />
             <span className="text-indigo-900/80 dark:text-indigo-200/80">
-              Säilyttää saatekirjeesi persoonallisen tyylin.
+              Säilyttää hakemuksesi persoonallisen tyylin.
             </span>
           </div>
         </div>

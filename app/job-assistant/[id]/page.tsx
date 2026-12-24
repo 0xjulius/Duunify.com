@@ -326,7 +326,7 @@ export default function JobAssistantJobPage({
           <div className="my-6 p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 flex items-center gap-3">
             <Coins className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
             <div className="text-xs sm:text-sm text-indigo-900 dark:text-indigo-200">
-              <span className="font-semibold"></span> Saatekirjeen generointi ja räätälöinti työpaikalle kuluttaa <span className="font-bold">1 AI-krediitin</span>.
+              <span className="font-semibold"></span> Työhakemuksen generointi ja räätälöinti työpaikalle kuluttaa <span className="font-bold">1 AI-krediitin</span>.
             </div>
           </div>
 
