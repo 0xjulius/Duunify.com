@@ -30,6 +30,7 @@ import {
   Coins,
   Briefcase,
   ChevronDown,
+  ChevronUp,
   Pencil,
   Check,
 } from "lucide-react";
@@ -126,7 +127,7 @@ function FormattedDescription({ text }: { text: string }) {
   const lines = text.split("\n");
 
   return (
-    <div className="space-y-1 break-words">
+    <div className="space-y-1.5 break-words">
       {lines.map((line, i) => {
         const trimmed = line.trim();
 
@@ -163,7 +164,7 @@ function DialogMetaChip({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold border shrink-0 whitespace-nowrap ${customStyle}`}
+      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[13px] sm:text-sm font-semibold border shrink-0 whitespace-nowrap ${customStyle}`}
     >
       {icon}
       {children}
@@ -223,21 +224,24 @@ export default function ApplicationDialog({
   const [isSwiping, setIsSwiping] = useState<boolean>(false);
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (isScrolledInside(e.target, e.currentTarget as HTMLElement)) {
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest("input, textarea, select, button, a, [role='menu']") ||
+      isScrolledInside(target, e.currentTarget as HTMLElement)
+    ) {
       swipeAllowed.current = false;
       return;
     }
     swipeAllowed.current = true;
-    touchStartY.current = e.targetTouches[0].clientY;
-    touchCurrentY.current = e.targetTouches[0].clientY;
+    touchStartY.current = e.touches[0].clientY;
+    touchCurrentY.current = e.touches[0].clientY;
     setIsSwiping(true);
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (!swipeAllowed.current || !isSwiping) return;
-    const currentY = e.targetTouches[0].clientY;
+    const currentY = e.touches[0].clientY;
     touchCurrentY.current = currentY;
-
     const diffY = currentY - touchStartY.current;
     if (diffY > 0) {
       setTranslateY(diffY);
@@ -245,12 +249,14 @@ export default function ApplicationDialog({
   };
 
   const handleTouchEnd = () => {
-    setIsSwiping(false);
+    if (!isSwiping) return;
     const swipeDistance = touchCurrentY.current - touchStartY.current;
-    if (swipeAllowed.current && swipeDistance > 100) {
+    setIsSwiping(false);
+    swipeAllowed.current = false;
+    setTranslateY(0);
+    if (swipeDistance > 120) {
       onOpenChange(false);
     }
-    setTranslateY(0);
   };
 
   useEffect(() => {
@@ -269,6 +275,8 @@ export default function ApplicationDialog({
   useEffect(() => {
     if (!open) {
       setTranslateY(0);
+      setIsSwiping(false);
+      swipeAllowed.current = false;
       setStatusMenuOpen(false);
       setIsEditingNotes(false);
       setEditingField(null);
@@ -594,7 +602,8 @@ export default function ApplicationDialog({
   const createdDate = app.created_at;
 
   const deadlineDate = app.valid_through ? new Date(app.valid_through) : null;
-  const isExpired = deadlineDate !== null && deadlineDate.getTime() < Date.now();
+  const isExpired =
+    deadlineDate !== null && deadlineDate.getTime() < Date.now();
   const isUrgent =
     deadlineDate !== null &&
     !isExpired &&
@@ -611,17 +620,25 @@ export default function ApplicationDialog({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         style={{
-          transform: translateY > 0 ? `translateY(${translateY}px)` : undefined,
+          transform:
+            translateY > 0 ? `translate3d(0, ${translateY}px, 0)` : undefined,
           transition: isSwiping
             ? "none"
-            : "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+            : "transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
         }}
-        className="!max-w-4xl !w-[95vw] md:!w-[90vw] h-[85vh] max-h-[85vh] p-0 overflow-hidden flex flex-col bg-white dark:bg-[#111422] border-slate-200 dark:border-slate-800/80 rounded-3xl shadow-2xl select-none"
+        className="!fixed !left-0 !right-0 !bottom-0 !top-auto !translate-x-0 !translate-y-0 !w-full !max-w-none h-[94dvh] max-h-[94dvh] rounded-t-3xl rounded-b-none border-x-0 border-b-0 md:!left-1/2 md:!top-1/2 md:!bottom-auto md:!right-auto md:!-translate-x-1/2 md:!-translate-y-1/2 md:!max-w-4xl md:!w-[90vw] md:h-[85vh] md:max-h-[85vh] md:rounded-3xl md:border p-0 overflow-hidden flex flex-col bg-white dark:bg-[#111422] border-slate-200 dark:border-slate-800/80 shadow-2xl select-none"
       >
-        <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto my-2.5 md:hidden shrink-0 cursor-grab active:cursor-grabbing" />
+        {/* VEDÄ ALAS -KAHVA (MOBIILI) */}
+        <div
+          className="md:hidden pt-2.5 pb-1 flex items-center justify-center shrink-0 touch-none cursor-grab active:cursor-grabbing"
+          aria-hidden="true"
+        >
+          <div className="w-11 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+        </div>
 
-        <div className="relative px-5 pt-2 pb-3 md:px-8 md:pt-7 md:pb-6 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-[#111422]/95 backdrop-blur-md z-20 shrink-0">
-          <div className="absolute top-2 right-4 md:top-6 md:right-6">
+        {/* YLÄTUNNISTE */}
+        <div className="relative px-5 pt-3 pb-3.5 md:px-8 md:pt-7 md:pb-6 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-[#111422]/95 backdrop-blur-md z-20 shrink-0">
+          <div className="absolute top-2.5 right-4 md:top-6 md:right-6">
             <DialogClose asChild>
               <Button
                 variant="ghost"
@@ -634,7 +651,7 @@ export default function ApplicationDialog({
             </DialogClose>
           </div>
 
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pr-8 md:pr-10">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pr-10">
             <div className="flex items-center gap-3.5 min-w-0 flex-1">
               <div className="shrink-0 flex items-center justify-center">
                 <CompanyLogo
@@ -684,7 +701,7 @@ export default function ApplicationDialog({
                     className="group/edit flex items-center gap-1.5 text-left max-w-full min-h-[32px] md:min-h-0 cursor-pointer rounded-lg -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
                     title="Klikkaa muokataksesi yritystä"
                   >
-                    <DialogTitle className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-50 truncate">
+                    <DialogTitle className="text-[22px] sm:text-2xl md:text-[26px] font-bold text-slate-900 dark:text-slate-50 truncate">
                       {companyName || "Yritys"}
                     </DialogTitle>
                     <Pencil
@@ -706,7 +723,7 @@ export default function ApplicationDialog({
                       }}
                       disabled={savingHeaderField}
                       autoFocus
-                      className="select-text w-full max-w-xs px-2.5 py-1 text-lg md:text-lg font-medium bg-white dark:bg-[#181b2a] text-slate-900 dark:text-slate-100 border border-indigo-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="select-text w-full max-w-xs px-2.5 py-1 text-base md:text-lg font-medium bg-white dark:bg-[#181b2a] text-slate-900 dark:text-slate-100 border border-indigo-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <button
                       type="button"
@@ -734,7 +751,7 @@ export default function ApplicationDialog({
                     className="group/edit flex items-center gap-1.5 text-left max-w-full min-h-[28px] md:min-h-0 mt-0.5 cursor-pointer rounded-lg -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
                     title="Klikkaa muokataksesi tehtävänimikettä"
                   >
-                    <h2 className="text-md md:text-md font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <h2 className="text-[15px] md:text-lg font-medium text-slate-500 dark:text-slate-400 truncate">
                       {jobTitle || "Tehtävänimike"}
                     </h2>
                     <Pencil
@@ -757,7 +774,7 @@ export default function ApplicationDialog({
                       disabled={savingHeaderField}
                       autoFocus
                       placeholder="Sijainti..."
-                      className="select-text w-full max-w-[200px] px-2 py-0.5 text-xs bg-white dark:bg-[#181b2a] text-slate-900 dark:text-slate-100 border border-indigo-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="select-text w-full max-w-[200px] px-2 py-0.5 text-base md:text-xs bg-white dark:bg-[#181b2a] text-slate-900 dark:text-slate-100 border border-indigo-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <button
                       type="button"
@@ -782,7 +799,7 @@ export default function ApplicationDialog({
                   <button
                     type="button"
                     onClick={() => startEditingField("location")}
-                    className="group/edit flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 min-h-[26px] md:min-h-0 mt-1 truncate cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
+                    className="group/edit flex items-center gap-1 text-[13px] sm:text-sm text-slate-500 dark:text-slate-400 min-h-[26px] md:min-h-0 mt-1 truncate cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
                     title="Klikkaa muokataksesi sijaintia"
                   >
                     <MapPin size={12} className="text-indigo-500 shrink-0" />
@@ -797,71 +814,9 @@ export default function ApplicationDialog({
                 )}
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <div
-                className="relative inline-block text-left"
-                ref={statusMenuRef}
-              >
-                <button
-                  onClick={() => setStatusMenuOpen(!statusMenuOpen)}
-                  disabled={updatingStatus}
-                  className={`flex items-center gap-1.5 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold uppercase tracking-wide border outline-none transition-all hover:brightness-95 dark:hover:brightness-110 ${getStatusStyles(currentStatus)}`}
-                >
-                  {currentStatus === "Tarjous"
-                    ? "🎉 Työtarjous"
-                    : currentStatus}
-                  <svg
-                    className={`w-3.5 h-3.5 transition-transform duration-200 ${statusMenuOpen ? "rotate-180" : ""}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2.5"
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
-                </button>
-
-                {statusMenuOpen && (
-                  <div className="absolute z-50 top-full left-0 mt-1.5 w-48 rounded-2xl bg-white dark:bg-[#181b2a] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden py-1.5">
-                    {STATUS_OPTIONS.map((st) => (
-                      <button
-                        key={st}
-                        onClick={() => {
-                          handleStatusChange(st);
-                          setStatusMenuOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors cursor-pointer ${
-                          currentStatus === st
-                            ? "bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 font-semibold"
-                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/40 font-medium"
-                        }`}
-                      >
-                        {st === "Tarjous" ? "🎉 Työtarjous saatu" : st}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {app.job_url && (
-                <a
-                  href={app.job_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-medium hover:underline text-xs md:text-sm"
-                >
-                  <LinkIcon size={14} /> Avaa ilmoitus
-                </a>
-              )}
-            </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-2.5 overflow-x-auto no-scrollbar scroll-smooth -mx-5 px-5 md:mx-0 md:px-0 md:flex-wrap">
+          <div className="flex items-center gap-2 pt-3 overflow-x-auto no-scrollbar scroll-smooth -mx-5 px-5 md:mx-0 md:px-0 md:flex-wrap">
             {isSavedOnly ? (
               <DialogMetaChip
                 icon={<Calendar size={13} />}
@@ -914,6 +869,7 @@ export default function ApplicationDialog({
           </div>
         </div>
 
+        {/* VIERITETTÄVÄ SISÄLTÖ */}
         <div className="flex-1 overflow-y-auto p-5 md:p-8 space-y-6 text-left">
           <div className="grid grid-cols-2 gap-3 md:gap-6 items-start">
             <div className="space-y-2.5 flex flex-col min-w-0">
@@ -924,7 +880,7 @@ export default function ApplicationDialog({
                     setIsAttachmentsOpen(newState);
                     setIsNotesOpen(newState);
                   }}
-                  className="flex items-center gap-1.5 font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-50 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition truncate"
+                  className="flex items-center gap-1.5 font-semibold text-sm sm:text-[15px] text-slate-900 dark:text-slate-50 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition truncate"
                 >
                   <Paperclip size={16} className="text-slate-400 shrink-0" />
                   <span className="truncate">Liitetiedostot</span>
@@ -948,7 +904,7 @@ export default function ApplicationDialog({
                   {currentCvUrl ? (
                     downloadUrl ? (
                       <div className="flex items-center justify-between p-2.5 sm:p-3 rounded-2xl border bg-slate-50/50 border-slate-200/80 dark:bg-slate-800/40 dark:border-slate-700/60 w-full">
-                        <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 truncate mr-2">
+                        <div className="flex items-center gap-2 text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 truncate mr-2">
                           <FileText
                             size={16}
                             className="text-slate-400 shrink-0"
@@ -986,14 +942,14 @@ export default function ApplicationDialog({
                       </div>
                     ) : (
                       <div className="flex items-center justify-center h-full p-3 rounded-2xl border bg-slate-50/50 border-slate-200/80 dark:bg-slate-800/40 dark:border-slate-700/60">
-                        <p className="text-xs text-slate-400 animate-pulse">
+                        <p className="text-sm text-slate-400 animate-pulse">
                           Luodaan linkkiä...
                         </p>
                       </div>
                     )
                   ) : isDemo ? (
                     <div className="w-full h-full p-3 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/20 flex items-center justify-center text-center">
-                      <p className="text-xs sm:text-sm text-indigo-500 dark:text-indigo-400 font-medium truncate">
+                      <p className="text-sm sm:text-[15px] text-indigo-500 dark:text-indigo-400 font-medium truncate">
                         tyohakemus_yritys.pdf
                       </p>
                     </div>
@@ -1002,7 +958,7 @@ export default function ApplicationDialog({
                       <label className="flex flex-col items-center justify-center w-full h-full border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-2xl cursor-pointer bg-slate-50/50 dark:bg-slate-800/20 transition-all">
                         <div className="flex flex-col items-center justify-center p-2 text-center">
                           <Upload size={16} className="text-slate-400 mb-1" />
-                          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                          <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
                             {uploading ? "Ladataan..." : "Lisää liite"}
                           </p>
                         </div>
@@ -1029,7 +985,7 @@ export default function ApplicationDialog({
                     setIsNotesOpen(newState);
                     setIsAttachmentsOpen(newState);
                   }}
-                  className="flex items-center gap-1.5 font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-50 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition truncate"
+                  className="flex items-center gap-1.5 font-semibold text-sm sm:text-[15px] text-slate-900 dark:text-slate-50 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition truncate"
                 >
                   <FileText size={16} className="text-slate-400 shrink-0" />
                   <span className="truncate">Muistiinpanot</span>
@@ -1052,7 +1008,7 @@ export default function ApplicationDialog({
                     variant="ghost"
                     size="sm"
                     onClick={() => setIsEditingNotes(true)}
-                    className="h-6 text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 px-1.5 cursor-pointer shrink-0"
+                    className="h-6 text-xs sm:text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 px-1.5 cursor-pointer shrink-0"
                   >
                     Muokkaa
                   </Button>
@@ -1066,7 +1022,7 @@ export default function ApplicationDialog({
                       <textarea
                         value={editedNotes}
                         onChange={(e) => setEditedNotes(e.target.value)}
-                        className="select-text w-full h-full p-2.5 text-xs sm:text-sm bg-white dark:bg-[#181b2a] border border-indigo-500 dark:border-indigo-500 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                        className="select-text w-full h-full p-2.5 text-base leading-relaxed bg-white dark:bg-[#181b2a] border border-indigo-500 dark:border-indigo-500 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                         placeholder="Kirjoita muistiinpanoja..."
                         autoFocus
                       />
@@ -1093,7 +1049,7 @@ export default function ApplicationDialog({
                     </div>
                   ) : (
                     <div
-                      className="select-text p-3 bg-slate-50/50 dark:bg-slate-800/40 rounded-2xl text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/60 text-xs sm:text-sm h-full overflow-y-auto cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
+                      className="select-text p-3 bg-slate-50/50 dark:bg-slate-800/40 rounded-2xl text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/60 text-sm sm:text-[15px] leading-relaxed h-full overflow-y-auto cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
                       onClick={() => {
                         if (window.getSelection()?.toString()) return;
                         setIsEditingNotes(true);
@@ -1120,13 +1076,13 @@ export default function ApplicationDialog({
               <TabsList className="grid w-full grid-cols-2 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-2xl mb-6">
                 <TabsTrigger
                   value="description"
-                  className="rounded-xl text-xs md:text-sm font-medium py-2 px-1 transition-all truncate data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-slate-100 data-[state=active]:shadow-sm cursor-pointer"
+                  className="rounded-xl text-[13px] md:text-[15px] font-medium py-2 px-1 transition-all truncate data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-slate-100 data-[state=active]:shadow-sm cursor-pointer"
                 >
                   Työpaikkakuvaus
                 </TabsTrigger>
                 <TabsTrigger
                   value="history"
-                  className="rounded-xl text-xs md:text-sm font-medium py-2 px-1 transition-all truncate data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-slate-100 data-[state=active]:shadow-sm cursor-pointer"
+                  className="rounded-xl text-[13px] md:text-[15px] font-medium py-2 px-1 transition-all truncate data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-slate-100 data-[state=active]:shadow-sm cursor-pointer"
                 >
                   <span className="sm:hidden">Eteneminen ({historyCount})</span>
                   <span className="hidden sm:inline">
@@ -1139,7 +1095,7 @@ export default function ApplicationDialog({
                 value="description"
                 className="focus-visible:outline-none"
               >
-                <div className="p-5 md:p-6 rounded-3xl bg-slate-100 dark:bg-[#0d0f1a] border border-slate-200 dark:border-slate-800 shadow-inner text-slate-800 dark:text-slate-300 select-text leading-relaxed text-sm md:text-base">
+                <div className="p-5 md:p-6 rounded-3xl bg-slate-100 dark:bg-[#0d0f1a] border border-slate-200 dark:border-slate-800 shadow-inner text-slate-800 dark:text-slate-300 select-text leading-relaxed text-[15px] sm:text-base md:text-[17px]">
                   {app.job_description ? (
                     <FormattedDescription text={app.job_description} />
                   ) : (
@@ -1155,7 +1111,7 @@ export default function ApplicationDialog({
                 <div className="pt-1">
                   {isDemo ? (
                     <div>
-                      <div className="mb-4 text-center text-xs font-semibold text-amber-600 dark:text-amber-400/80 bg-amber-50 dark:bg-amber-500/10 py-2 px-3 rounded-xl border border-amber-200 dark:border-amber-500/20">
+                      <div className="mb-4 text-center text-xs sm:text-sm font-semibold text-amber-600 dark:text-amber-400/80 bg-amber-50 dark:bg-amber-500/10 py-2 px-3 rounded-xl border border-amber-200 dark:border-amber-500/20">
                         Katsot demotilaa. Historia on esimerkki yritykselle{" "}
                         {companyName || app.company}.
                       </div>
@@ -1164,7 +1120,7 @@ export default function ApplicationDialog({
                       />
                     </div>
                   ) : loadingHistory ? (
-                    <div className="text-center py-8 text-sm text-slate-400 animate-pulse">
+                    <div className="text-center py-8 text-sm sm:text-base text-slate-400 animate-pulse">
                       Ladataan historiaa...
                     </div>
                   ) : (
@@ -1174,6 +1130,77 @@ export default function ApplicationDialog({
               </TabsContent>
             </Tabs>
           </div>
+        </div>
+
+        {/* KIINTEÄ ALAPALKKI */}
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => e.stopPropagation()}
+          className="px-4 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:py-4 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0d101b]/95 backdrop-blur-md flex items-center justify-between gap-2.5 shrink-0 z-20"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="relative" ref={statusMenuRef}>
+              <button
+                type="button"
+                onClick={() => setStatusMenuOpen(!statusMenuOpen)}
+                disabled={updatingStatus}
+                className={`min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer rounded-xl px-4 text-sm font-bold border outline-none transition-all hover:brightness-95 dark:hover:brightness-110 whitespace-nowrap ${getStatusStyles(currentStatus)}`}
+              >
+                {currentStatus === "Tarjous" ? "🎉 Tarjous" : currentStatus}
+                <ChevronUp
+                  size={14}
+                  className={`transition-transform duration-200 ${statusMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {statusMenuOpen && (
+                <div className="absolute z-50 bottom-full left-0 mb-2 w-52 rounded-2xl bg-white dark:bg-[#181b2a] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden py-1.5">
+                  {STATUS_OPTIONS.map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => {
+                        handleStatusChange(st);
+                        setStatusMenuOpen(false);
+                      }}
+                      className={`w-full text-left px-4 py-3 text-[15px] transition-colors cursor-pointer ${
+                        currentStatus === st
+                          ? "bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 font-semibold"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/40 font-medium"
+                      }`}
+                    >
+                      {st === "Tarjous" ? "🎉 Työtarjous saatu" : st}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {app.job_url && (
+              <a
+                href={app.job_url}
+                target="_blank"
+                rel="noreferrer"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#141720] text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition whitespace-nowrap"
+              >
+                <LinkIcon size={14} />
+                <span className="hidden xs:inline">Ilmoitus</span>
+              </a>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setStatusMenuOpen(false);
+              onOpenChange(false);
+            }}
+            className="relative z-30 min-h-[44px] px-6 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-[15px] font-bold hover:bg-slate-800 dark:hover:bg-indigo-700 active:scale-[0.98] transition cursor-pointer shrink-0 inline-flex items-center justify-center touch-manipulation"
+          >
+            Sulje
+          </button>
         </div>
       </DialogContent>
     </Dialog>
