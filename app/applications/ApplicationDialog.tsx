@@ -132,7 +132,7 @@ function FormattedDescription({ text }: { text: string }) {
         const trimmed = line.trim();
 
         if (!trimmed) {
-          return <div key={i} className="h-3" />;
+          return <div key={i} className="h-2.5" />;
         }
 
         const bulletMatch = trimmed.match(/^(?:•|-)\s+(.*)$/);
@@ -164,7 +164,7 @@ function DialogMetaChip({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[13px] sm:text-sm font-semibold border shrink-0 whitespace-nowrap ${customStyle}`}
+      className={`inline-flex items-center gap-1.5 rounded-xl px-2 py-0.5 sm:px-2.5 sm:py-1 text-[13px] sm:text-sm font-semibold border shrink-0 whitespace-nowrap ${customStyle}`}
     >
       {icon}
       {children}
@@ -626,19 +626,19 @@ export default function ApplicationDialog({
             ? "none"
             : "transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
         }}
-        className="!fixed !left-0 !right-0 !bottom-0 !top-auto !translate-x-0 !translate-y-0 !w-full !max-w-none h-[94dvh] max-h-[94dvh] rounded-t-3xl rounded-b-none border-x-0 border-b-0 md:!left-1/2 md:!top-1/2 md:!bottom-auto md:!right-auto md:!-translate-x-1/2 md:!-translate-y-1/2 md:!max-w-4xl md:!w-[90vw] md:h-[85vh] md:max-h-[85vh] md:rounded-3xl md:border p-0 overflow-hidden flex flex-col bg-white dark:bg-[#111422] border-slate-200 dark:border-slate-800/80 shadow-2xl select-none"
+        className="!fixed !left-0 !right-0 !bottom-0 !top-auto !translate-x-0 !translate-y-0 !w-full !max-w-none h-[96dvh] max-h-[96dvh] rounded-t-3xl rounded-b-none border-x-0 border-b-0 md:!left-1/2 md:!top-1/2 md:!bottom-auto md:!right-auto md:!-translate-x-1/2 md:!-translate-y-1/2 md:!max-w-4xl md:!w-[90vw] md:h-[85vh] md:max-h-[85vh] md:rounded-3xl md:border p-0 overflow-hidden flex flex-col bg-white dark:bg-[#111422] border-slate-200 dark:border-slate-800/80 shadow-2xl select-none"
       >
         {/* VEDÄ ALAS -KAHVA (MOBIILI) */}
         <div
-          className="md:hidden pt-2.5 pb-1 flex items-center justify-center shrink-0 touch-none cursor-grab active:cursor-grabbing"
+          className="md:hidden pt-1.5 pb-0.5 flex items-center justify-center shrink-0 touch-none cursor-grab active:cursor-grabbing"
           aria-hidden="true"
         >
           <div className="w-11 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
         </div>
 
         {/* YLÄTUNNISTE */}
-        <div className="relative px-5 pt-3 pb-3.5 md:px-8 md:pt-7 md:pb-6 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-[#111422]/95 backdrop-blur-md z-20 shrink-0">
-          <div className="absolute top-2.5 right-4 md:top-6 md:right-6">
+        <div className="relative px-4 pt-1.5 pb-2.5 md:px-8 md:pt-7 md:pb-6 border-b border-slate-100 dark:border-slate-800/80 bg-white/95 dark:bg-[#111422]/95 backdrop-blur-md z-20 shrink-0">
+          <div className="absolute top-1.5 right-3 md:top-6 md:right-6">
             <DialogClose asChild>
               <Button
                 variant="ghost"
@@ -651,9 +651,9 @@ export default function ApplicationDialog({
             </DialogClose>
           </div>
 
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pr-10">
-            <div className="flex items-center gap-3.5 min-w-0 flex-1">
-              <div className="shrink-0 flex items-center justify-center">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3 pr-10">
+            <div className="flex items-center gap-2.5 md:gap-3.5 min-w-0 flex-1">
+              <div className="shrink-0 flex items-center justify-center scale-90 md:scale-100 origin-left">
                 <CompanyLogo
                   logo={app.company_logo || app.logo}
                   company={companyName || "Yritys"}
@@ -698,10 +698,10 @@ export default function ApplicationDialog({
                   <button
                     type="button"
                     onClick={() => startEditingField("company")}
-                    className="group/edit flex items-center gap-1.5 text-left max-w-full min-h-[32px] md:min-h-0 cursor-pointer rounded-lg -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
+                    className="group/edit flex items-center gap-1.5 text-left max-w-full min-h-[30px] md:min-h-0 cursor-pointer rounded-lg -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
                     title="Klikkaa muokataksesi yritystä"
                   >
-                    <DialogTitle className="text-[22px] sm:text-2xl md:text-[26px] font-bold text-slate-900 dark:text-slate-50 truncate">
+                    <DialogTitle className="text-[22px] sm:text-2xl md:text-[26px] font-bold text-slate-900 dark:text-slate-50 truncate leading-tight">
                       {companyName || "Yritys"}
                     </DialogTitle>
                     <Pencil
@@ -748,10 +748,10 @@ export default function ApplicationDialog({
                   <button
                     type="button"
                     onClick={() => startEditingField("job_title")}
-                    className="group/edit flex items-center gap-1.5 text-left max-w-full min-h-[28px] md:min-h-0 mt-0.5 cursor-pointer rounded-lg -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
+                    className="group/edit flex items-center gap-1.5 text-left max-w-full min-h-[26px] md:min-h-0 mt-0.5 cursor-pointer rounded-lg -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
                     title="Klikkaa muokataksesi tehtävänimikettä"
                   >
-                    <h2 className="text-[15px] md:text-lg font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <h2 className="text-[15px] md:text-lg font-medium text-slate-500 dark:text-slate-400 truncate leading-tight">
                       {jobTitle || "Tehtävänimike"}
                     </h2>
                     <Pencil
@@ -799,10 +799,10 @@ export default function ApplicationDialog({
                   <button
                     type="button"
                     onClick={() => startEditingField("location")}
-                    className="group/edit flex items-center gap-1 text-[13px] sm:text-sm text-slate-500 dark:text-slate-400 min-h-[26px] md:min-h-0 mt-1 truncate cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
+                    className="group/edit flex items-center gap-1 text-[13px] sm:text-sm text-slate-500 dark:text-slate-400 min-h-[24px] md:min-h-0 mt-0.5 truncate cursor-pointer rounded-md -mx-1 px-1 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800/80 transition"
                     title="Klikkaa muokataksesi sijaintia"
                   >
-                    <MapPin size={12} className="text-indigo-500 shrink-0" />
+                    <MapPin size={13} className="text-indigo-500 shrink-0" />
                     <span className="truncate">
                       {locationName || "Sijainti ei tiedossa"}
                     </span>
@@ -816,7 +816,7 @@ export default function ApplicationDialog({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-3 overflow-x-auto no-scrollbar scroll-smooth -mx-5 px-5 md:mx-0 md:px-0 md:flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 pt-2 md:pt-3 overflow-x-auto no-scrollbar scroll-smooth -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap">
             {isSavedOnly ? (
               <DialogMetaChip
                 icon={<Calendar size={13} />}
@@ -870,9 +870,9 @@ export default function ApplicationDialog({
         </div>
 
         {/* VIERITETTÄVÄ SISÄLTÖ */}
-        <div className="flex-1 overflow-y-auto p-5 md:p-8 space-y-6 text-left">
-          <div className="grid grid-cols-2 gap-3 md:gap-6 items-start">
-            <div className="space-y-2.5 flex flex-col min-w-0">
+        <div className="flex-1 overflow-y-auto px-3 py-3 sm:p-5 md:p-8 space-y-4 md:space-y-6 text-left">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:gap-6 items-start">
+            <div className="space-y-2 flex flex-col min-w-0">
               <div className="h-7 flex items-center justify-between">
                 <button
                   onClick={() => {
@@ -900,7 +900,7 @@ export default function ApplicationDialog({
               </div>
 
               {isAttachmentsOpen && (
-                <div className="h-28 flex flex-col justify-center animate-in fade-in duration-200">
+                <div className="h-24 sm:h-28 flex flex-col justify-center animate-in fade-in duration-200">
                   {currentCvUrl ? (
                     downloadUrl ? (
                       <div className="flex items-center justify-between p-2.5 sm:p-3 rounded-2xl border bg-slate-50/50 border-slate-200/80 dark:bg-slate-800/40 dark:border-slate-700/60 w-full">
@@ -977,7 +977,7 @@ export default function ApplicationDialog({
               )}
             </div>
 
-            <div className="space-y-2.5 flex flex-col min-w-0">
+            <div className="space-y-2 flex flex-col min-w-0">
               <div className="h-7 flex items-center justify-between">
                 <button
                   onClick={() => {
@@ -1016,7 +1016,7 @@ export default function ApplicationDialog({
               </div>
 
               {isNotesOpen && (
-                <div className="h-28 flex flex-col justify-between animate-in fade-in duration-200">
+                <div className="h-24 sm:h-28 flex flex-col justify-between animate-in fade-in duration-200">
                   {isEditingNotes ? (
                     <div className="h-full flex flex-col gap-2">
                       <textarea
@@ -1071,18 +1071,18 @@ export default function ApplicationDialog({
             </div>
           </div>
 
-          <div className="border-t border-slate-100 dark:border-slate-800/80 pt-6">
+          <div className="border-t border-slate-100 dark:border-slate-800/80 pt-3 md:pt-6">
             <Tabs defaultValue="description" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-2xl mb-6">
+              <TabsList className="grid w-full grid-cols-2 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-2xl mb-3 md:mb-6">
                 <TabsTrigger
                   value="description"
-                  className="rounded-xl text-[13px] md:text-[15px] font-medium py-2 px-1 transition-all truncate data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-slate-100 data-[state=active]:shadow-sm cursor-pointer"
+                  className="rounded-xl text-[13px] md:text-[15px] font-medium py-1.5 md:py-2 px-1 transition-all truncate data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-slate-100 data-[state=active]:shadow-sm cursor-pointer"
                 >
                   Työpaikkakuvaus
                 </TabsTrigger>
                 <TabsTrigger
                   value="history"
-                  className="rounded-xl text-[13px] md:text-[15px] font-medium py-2 px-1 transition-all truncate data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-slate-100 data-[state=active]:shadow-sm cursor-pointer"
+                  className="rounded-xl text-[13px] md:text-[15px] font-medium py-1.5 md:py-2 px-1 transition-all truncate data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-900 dark:data-[state=active]:text-slate-100 data-[state=active]:shadow-sm cursor-pointer"
                 >
                   <span className="sm:hidden">Eteneminen ({historyCount})</span>
                   <span className="hidden sm:inline">
@@ -1095,7 +1095,7 @@ export default function ApplicationDialog({
                 value="description"
                 className="focus-visible:outline-none"
               >
-                <div className="p-5 md:p-6 rounded-3xl bg-slate-100 dark:bg-[#0d0f1a] border border-slate-200 dark:border-slate-800 shadow-inner text-slate-800 dark:text-slate-300 select-text leading-relaxed text-[15px] sm:text-base md:text-[17px]">
+                <div className="p-3.5 sm:p-5 md:p-6 rounded-2xl md:rounded-3xl bg-slate-100 dark:bg-[#0d0f1a] border border-slate-200 dark:border-slate-800 shadow-inner text-slate-800 dark:text-slate-300 select-text leading-relaxed text-[15px] sm:text-base md:text-[17px]">
                   {app.job_description ? (
                     <FormattedDescription text={app.job_description} />
                   ) : (
@@ -1137,7 +1137,7 @@ export default function ApplicationDialog({
           onPointerDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
           onTouchEnd={(e) => e.stopPropagation()}
-          className="px-4 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:py-4 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0d101b]/95 backdrop-blur-md flex items-center justify-between gap-2.5 shrink-0 z-20"
+          className="px-3.5 sm:px-6 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] md:py-4 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0d101b]/95 backdrop-blur-md flex items-center justify-between gap-2.5 shrink-0 z-20"
         >
           <div className="flex items-center gap-2 min-w-0">
             <div className="relative" ref={statusMenuRef}>
