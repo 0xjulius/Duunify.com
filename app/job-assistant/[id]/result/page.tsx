@@ -1,17 +1,21 @@
 "use client";
 
-import { use, useEffect, useState, useRef } from "react";
+import { use, useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
 import { ArrowLeft, CheckCircle2, Sparkles, Loader2, AlertCircle } from "lucide-react";
-import { toast } from "sonner"; // Tuodaan sonner
+import { toast } from "sonner";
 
 import { StepIndicator } from "@/components/job-assistant/StepIndicator";
 import { ResultHeader, JobDetail } from "@/components/job-assistant/id/result/ResultHeader";
 import { CoverLetterCard } from "@/components/job-assistant/id/result/CoverLetterCard";
 import { ResultSidebar } from "@/components/job-assistant/id/result/ResultSidebar";
+
+const FETCH_TIMEOUT_MS = 120000;
+const LOAD_TIMEOUT_MS = 15000;
 
 export default function ResultPage({
   params,
@@ -20,6 +24,10 @@ export default function ResultPage({
 }) {
   const resolvedParams = use(params);
   const jobId = resolvedParams.id;
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const searchKey = searchParams.toString();
+  const shouldForceRegenerate = searchParams.get("regenerate") === "1";
 
   const [job, setJob] = useState<JobDetail | null>(null);
   const [generatedLetter, setGeneratedLetter] = useState<string>("");
@@ -34,15 +42,165 @@ export default function ResultPage({
   const [editPhone, setEditPhone] = useState("");
   const [editEmail, setEditEmail] = useState("");
 
-  const hasFetchedRef = useRef(false);
+  const lastRunKeyRef = useRef<string | null>(null);
+  const activeRunIdRef = useRef(0);
+  const isGeneratingRef = useRef(false);
+  const shouldForceRegenerateRef = useRef(shouldForceRegenerate);
+  shouldForceRegenerateRef.current = shouldForceRegenerate;
+
+  const clearRegenerateParam = useCallback(() => {
+    if (!shouldForceRegenerateRef.current) return;
+    router.replace(`/job-assistant/${jobId}/result`, { scroll: false });
+  }, [jobId, router]);
+
+  const generateLetterWithGemini = useCallback(
+    async (currentJob: JobDetail, isNewGeneration = false) => {
+      if (isGeneratingRef.current) return;
+      isGeneratingRef.current = true;
+      setGenerating(true);
+      setError(null);
+
+      try {
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
+        if (sessionError || !session?.access_token) {
+          throw new Error("Kirjaudu sisään uudelleen.");
+        }
+
+        const user = session.user;
+
+        let letterFilename = null;
+        let cvFilename = null;
+
+        if (user) {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("letter_filename, cv_filename")
+            .eq("id", user.id)
+            .maybeSingle();
+
+          letterFilename = profile?.letter_filename;
+          cvFilename = profile?.cv_filename;
+        }
+
+        if (isNewGeneration) {
+          const { error: clearError } = await supabase
+            .from("applications")
+            .update({ cover_letter: null })
+            .eq("id", currentJob.id);
+
+          if (clearError) {
+            console.error("Vanhan kirjeen poisto epäonnistui tietokannasta:", clearError);
+          }
+        }
+
+        const jobLocation = currentJob.location || currentJob.city || "Paikkakunta";
+        const payload = JSON.stringify({
+          jobTitle: currentJob.job_title,
+          company: currentJob.company,
+          location: jobLocation,
+          jobDescription: currentJob.job_description || "",
+          cvFilename,
+          letterFilename,
+          userName: currentJob.full_name,
+        });
+
+        const fetchWithTimeout = async (token: string) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+          try {
+            return await fetch("/api/generate-cover-letter", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: payload,
+              signal: controller.signal,
+            });
+          } finally {
+            clearTimeout(timeoutId);
+          }
+        };
+
+        let accessToken = session.access_token;
+        let res = await fetchWithTimeout(accessToken);
+
+        if (res.status === 401) {
+          const { data: refreshed } = await supabase.auth.refreshSession();
+          if (refreshed.session?.access_token) {
+            accessToken = refreshed.session.access_token;
+            res = await fetchWithTimeout(accessToken);
+          }
+        }
+
+        const rawText = await res.text();
+        let data: any = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          throw new Error("Palvelin palautti virheellisen vastauksen.");
+        }
+
+        if (!res.ok) {
+          throw new Error(data.error || "Generointi epäonnistui.");
+        }
+
+        const letterResult = data.coverLetter || data.letter || data.text;
+
+        if (!letterResult) {
+          throw new Error("API ei palauttanut tekstiä.");
+        }
+
+        setGeneratedLetter(letterResult);
+
+        await supabase
+          .from("applications")
+          .update({ cover_letter: letterResult })
+          .eq("id", currentJob.id);
+
+        window.dispatchEvent(new Event("ai-credits-updated"));
+        toast.success("Saatekirje luotu! 1 AI-krediitti käytetty.");
+        clearRegenerateParam();
+      } catch (e: any) {
+        console.error("Generointivirhe:", e);
+        lastRunKeyRef.current = null;
+        const message =
+          e?.name === "AbortError"
+            ? "Generointi aikakatkaistiin. Yritä uudelleen."
+            : e?.message || "Saatekirjeen luominen epäonnistui.";
+        setError(message);
+        toast.error(message);
+      } finally {
+        setGenerating(false);
+        isGeneratingRef.current = false;
+      }
+    },
+    [clearRegenerateParam],
+  );
 
   useEffect(() => {
-    async function loadDataAndGenerate() {
-      if (hasFetchedRef.current) return;
-      hasFetchedRef.current = true;
+    if (!jobId) return;
 
+    const runKey = `${jobId}:${shouldForceRegenerate ? "regen" : "view"}:${searchKey}`;
+    if (lastRunKeyRef.current === runKey) return;
+    lastRunKeyRef.current = runKey;
+
+    const runId = ++activeRunIdRef.current;
+    const isCurrent = () => activeRunIdRef.current === runId;
+
+    async function loadDataAndGenerate() {
       setLoading(true);
       setError(null);
+
+      const loadTimeout = setTimeout(() => {
+        if (!isCurrent()) return;
+        setError("Tietojen lataus kesti liian kauan. Päivitä sivu tai kirjaudu uudelleen.");
+        setLoading(false);
+      }, LOAD_TIMEOUT_MS);
 
       try {
         const {
@@ -67,10 +225,11 @@ export default function ResultPage({
           .eq("id", jobId)
           .single();
 
+        if (!isCurrent()) return;
+
         if (jobError || !jobData) {
           console.error("Virhe työpaikan haussa:", jobError);
           setError("Työpaikan tietoja ei löytynyt tietokannasta.");
-          setLoading(false);
           return;
         }
 
@@ -92,130 +251,72 @@ export default function ResultPage({
         setEditCity(city);
         setEditPhone(phone);
         setEditEmail(email);
-        setLoading(false);
 
         const existingLetter = jobData.cover_letter;
-        if (existingLetter) {
+        if (shouldForceRegenerate) {
+          setGeneratedLetter("");
+          void generateLetterWithGemini(combinedData, true);
+        } else if (existingLetter) {
           setGeneratedLetter(existingLetter);
         } else {
-          await generateLetterWithGemini(combinedData, true);
+          setGeneratedLetter("");
         }
       } catch (err: any) {
+        if (!isCurrent()) return;
         console.error("Alustusvirhe:", err);
+        lastRunKeyRef.current = null;
         setError("Tietojen lataaminen epäonnistui.");
-        setLoading(false);
+      } finally {
+        clearTimeout(loadTimeout);
+        if (isCurrent()) {
+          setLoading(false);
+        }
       }
     }
 
-    if (jobId) {
-      loadDataAndGenerate();
-    }
-  }, [jobId]);
+    void loadDataAndGenerate();
 
-  async function generateLetterWithGemini(currentJob: JobDetail, isNewGeneration = false) {
-    setGenerating(true);
-    setError(null);
+    return () => {
+      activeRunIdRef.current += 1;
+      lastRunKeyRef.current = null;
+    };
+  }, [jobId, shouldForceRegenerate, searchKey, generateLetterWithGemini]);
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+  async function handleSaveLetter(updatedLetter: string) {
+    if (!job) return;
 
-    let letterFilename = null;
-    let cvFilename = null;
+    const { error: updateError } = await supabase
+      .from("applications")
+      .update({ cover_letter: updatedLetter })
+      .eq("id", job.id);
 
-    if (user) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("letter_filename, cv_filename")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      letterFilename = profile?.letter_filename;
-      cvFilename = profile?.cv_filename;
+    if (updateError) {
+      console.error("Hakemuksen tallennus epäonnistui:", updateError);
+      toast.error("Muutosten tallennus epäonnistui.");
+      throw updateError;
     }
 
-    if (isNewGeneration) {
-      const { error: clearError } = await supabase
-        .from("applications")
-        .update({ cover_letter: null })
-        .eq("id", currentJob.id);
-
-      if (clearError) {
-        console.error("Vanhan kirjeen poisto epäonnistui tietokannasta:", clearError);
-      }
-    }
-
-    try {
-      const jobLocation = currentJob.location || currentJob.city || "Paikkakunta";
-
-      const res = await fetch("/api/generate-cover-letter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jobTitle: currentJob.job_title,
-          company: currentJob.company,
-          location: jobLocation,
-          jobDescription: currentJob.job_description || "",
-          userId: user?.id,
-          cvFilename: cvFilename,
-          letterFilename: letterFilename,
-          userName: currentJob.full_name,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Generointi epäonnistui.");
-      }
-
-      const letterResult = data.coverLetter || data.letter || data.text;
-
-      if (letterResult) {
-        setGeneratedLetter(letterResult);
-
-        await supabase
-          .from("applications")
-          .update({ cover_letter: letterResult })
-          .eq("id", currentJob.id);
-
-        // Päivitetään yläpalkin krediitit eventillä
-        window.dispatchEvent(new Event("ai-credits-updated"));
-
-        // SONNER TOAST: Onnistunut krediitin kulutus
-        toast.success("Saatekirje luotu! 1 AI-krediitti käytetty.");
-      } else {
-        throw new Error("API ei palauttanut tekstiä.");
-      }
-    } catch (e: any) {
-      console.error("Generointivirhe:", e);
-      setError(e.message || "Saatekirjeen luominen epäonnistui.");
-      
-      // SONNER TOAST: Virhetilanne (esim. krediitit loppu)
-      toast.error(e.message || "Saatekirjeen luominen epäonnistui.");
-    } finally {
-      setGenerating(false);
-    }
+    setGeneratedLetter(updatedLetter);
+    toast.success("Hakemuksen muutokset tallennettu.");
   }
 
   async function deleteCoverLetter() {
-    if (!job) return;
+    if (!job || isGeneratingRef.current) return;
 
-    const confirmDelete = window.confirm("Haluatko varmasti poistaa tämän saatekirjeen tietokannasta?");
-    if (!confirmDelete) return;
-
+    isGeneratingRef.current = true;
     setGenerating(true);
     setError(null);
 
     try {
-      setGeneratedLetter("");
-
       const { error: deleteError } = await supabase
         .from("applications")
         .update({ cover_letter: null })
         .eq("id", job.id);
 
       if (deleteError) throw deleteError;
+
+      setGeneratedLetter("");
+      clearRegenerateParam();
       toast.info("Saatekirje poistettu.");
     } catch (err: any) {
       console.error("Poistovirhe:", err);
@@ -223,6 +324,7 @@ export default function ResultPage({
       toast.error("Poistaminen epäonnistui.");
     } finally {
       setGenerating(false);
+      isGeneratingRef.current = false;
     }
   }
 
@@ -322,7 +424,6 @@ export default function ResultPage({
         <Header />
 
         <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:p-0">
-          
           <div className="flex items-center justify-between mb-6 print:hidden">
             <Link
               href={`/job-assistant/${job?.id}`}
@@ -375,6 +476,7 @@ export default function ResultPage({
               onPhoneChange={setEditPhone}
               onEmailChange={setEditEmail}
               onRegenerate={() => job && generateLetterWithGemini(job, true)}
+              onSaveLetter={handleSaveLetter}
             />
 
             <ResultSidebar
@@ -389,7 +491,6 @@ export default function ResultPage({
               onDelete={deleteCoverLetter}
             />
           </div>
-
         </div>
       </main>
     </div>

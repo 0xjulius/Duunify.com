@@ -40,6 +40,7 @@ export function JobHeader({ job, failedLogo, onLogoError }: JobHeaderProps) {
 
   const hasExistingLetter = Boolean(job.cover_letter && job.cover_letter.trim().length > 0);
   const resultHref = `/job-assistant/${job.id}/result`;
+  const generateHref = `${resultHref}?regenerate=1`;
 
   return (
     <>
@@ -242,11 +243,7 @@ export function JobHeader({ job, failedLogo, onLogoError }: JobHeaderProps) {
                   Peruuta
                 </button>
                 <Link
-                  href={
-                    hasExistingLetter
-                      ? `${resultHref}?regenerate=1`
-                      : resultHref
-                  }
+                  href={generateHref}
                   onClick={() => setIsConfirmOpen(false)}
                   className="w-full sm:w-1/2 inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-2xl transition shadow-lg shadow-indigo-600/25 active:scale-95 cursor-pointer text-center"
                 >

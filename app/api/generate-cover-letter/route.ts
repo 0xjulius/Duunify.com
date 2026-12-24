@@ -9,116 +9,194 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
 // 1. RATE LIMITER -ALUSTUS (Edellyttää UPSTASH_REDIS_REST_URL ja UPSTASH_REDIS_REST_TOKEN .env-tiedostossa)
-const redis = Redis.fromEnv();
-const ratelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(5, "1 m"), // Max 5 pyyntöä per minuutti per IP
-  analytics: true,
-});
+const hasRedisEnv =
+  Boolean(process.env.UPSTASH_REDIS_REST_URL) &&
+  Boolean(process.env.UPSTASH_REDIS_REST_TOKEN);
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const ratelimit = hasRedisEnv
+  ? new Ratelimit({
+      redis: Redis.fromEnv(),
+      limiter: Ratelimit.slidingWindow(5, "1 m"), // Max 5 pyyntöä per minuutti
+      analytics: true,
+    })
+  : null;
 
-// Luodaan Supabase-asiakas palvelinpään hakuja varten
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+if (!supabaseUrl || !supabaseServiceKey) {
+  console.error(
+    "[CONFIG ERROR] NEXT_PUBLIC_SUPABASE_URL tai SUPABASE_SERVICE_ROLE_KEY puuttuu.",
+  );
+}
+
+const supabaseAdmin =
+  supabaseUrl && supabaseServiceKey
+    ? createClient(supabaseUrl, supabaseServiceKey)
+    : null;
+
+const MAX_FILE_BYTES = 500 * 1024;
+const MAX_JOB_DESC_LENGTH = 15000;
+const MAX_BASE_LETTER_LENGTH = 15000;
+const GEMINI_TIMEOUT_MS = 120000;
+
+const DEBUG_ENABLED =
+  process.env.NODE_ENV === "development" &&
+  process.env.DEBUG_COVER_LETTER !== "0";
+
+function debugLog(
+  reqId: string,
+  step: string,
+  data?: Record<string, unknown>,
+) {
+  if (!DEBUG_ENABLED) return;
+  if (data) {
+    console.log(`[DBG:${reqId}] ${step}`, JSON.stringify(data));
+  } else {
+    console.log(`[DBG:${reqId}] ${step}`);
+  }
+}
+
+function sanitizeFilename(filename?: string | null): string {
+  if (!filename || typeof filename !== "string") return "";
+  const base = filename.split("/").pop()?.split("\\").pop() ?? "";
+  const cleaned = base.replace(/[\0-\x1F\x7F]/g, "").trim();
+  if (!cleaned || cleaned === "." || cleaned === "..") return "";
+  if (!/^[a-zA-Z0-9._-]+$/.test(cleaned)) return "";
+  return cleaned;
+}
+
+function normalizeStorageFilename(filename?: string | null): string {
+  const safe = sanitizeFilename(filename);
+  if (!safe) return "";
+  return safe.replace(/^(?:cv|letter)_+/i, "");
+}
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
 
 async function fetchAndParseFile(
+  client: NonNullable<typeof supabaseAdmin>,
   userId: string,
-  prefix: string,
-  filename: string,
+  prefix: "cv" | "letter",
+  rawFilename?: string | null,
+  reqId = "no-req",
 ) {
-  if (!userId || !filename) return "";
+  const baseName = normalizeStorageFilename(rawFilename);
+  if (!userId || !baseName) return "";
+
+  const storagePath = `${userId}/${prefix}_${baseName}`;
 
   try {
-    const cleanFilename = filename.replace(new RegExp(`^${prefix}_`), "");
-    const possiblePaths = [
-      `${userId}/${filename}`,
-      `${userId}/${prefix}_${cleanFilename}`,
-      `${userId}/${cleanFilename}`,
-    ];
+    const { data: fileData, error: downloadError } = await client.storage
+      .from("documents")
+      .download(storagePath);
 
-    const uniquePaths = Array.from(new Set(possiblePaths));
-
-    let fileData: Blob | null = null;
-    let downloadError: any = null;
-    let successfulPath = "";
-
-    for (const storagePath of uniquePaths) {
-      console.log(
-        `[PDF DEBUG] Kokeillaan hakea tiedostoa polusta: ${storagePath}`,
-      );
-      const result = await supabaseAdmin.storage
-        .from("documents")
-        .download(storagePath);
-
-      if (!result.error && result.data) {
-        fileData = result.data;
-        downloadError = null;
-        successfulPath = storagePath;
-        break;
-      } else {
-        downloadError = result.error;
-      }
+    if (downloadError || !fileData) {
+      console.error(`[STORAGE] Tiedostoa ei löytynyt polusta: ${storagePath}`);
+      debugLog(reqId, "storage_download_failed", { prefix, storagePath });
+      return "";
     }
 
-    if (!downloadError && fileData) {
-      console.log(`✅ Tiedosto LÖYTYI polusta: ${successfulPath}`);
-
-      if (fileData.size > 500 * 1024) {
-        console.error(
-          `❌ Tiedosto ${filename} ylittää 500 KB kokorajan (${Math.round(fileData.size / 1024)} KB)`,
-        );
-        return "";
-      }
-
-      const buffer = Buffer.from(await fileData.arrayBuffer());
-
-      if (filename.toLowerCase().endsWith(".pdf")) {
-        console.log(
-          `[PDF DEBUG] Aloitetaan PDF-tiedoston (${filename}) parsinta...`,
-        );
-        const { PDFParse } = await import("pdf-parse");
-        const parser = new PDFParse({ data: buffer });
-
-        try {
-          const parsedPdf = await parser.getText();
-          console.log(
-            `✅ Tiedosto ${filename} PARSITTU ONNISTUNEESTI! (${parsedPdf.text.length} merkkiä)`,
-          );
-          return parsedPdf.text;
-        } finally {
-          await parser.destroy();
-        }
-      } else {
-        console.log(`✅ Tekstitiedosto ${filename} LUETTU ONNISTUNEESTI!`);
-        return buffer.toString("utf-8");
-      }
-    } else {
+    if (fileData.size > MAX_FILE_BYTES) {
       console.error(
-        `❌ Tiedoston ${filename} lataus epäonnistui kaikista kokeilluista poluista:`,
-        uniquePaths,
+        `[STORAGE] Tiedosto ${storagePath} ylittää kokorajan (${Math.round(fileData.size / 1024)} KB).`,
       );
+      debugLog(reqId, "storage_too_large", {
+        prefix,
+        storagePath,
+        bytes: fileData.size,
+      });
+      return "";
     }
+
+    const buffer = Buffer.from(await fileData.arrayBuffer());
+
+    if (baseName.toLowerCase().endsWith(".pdf")) {
+      const { PDFParse } = await import("pdf-parse");
+      const parser = new PDFParse({ data: buffer });
+
+      try {
+        const parsedPdf = await parser.getText();
+        return parsedPdf.text;
+      } finally {
+        await parser.destroy();
+      }
+    }
+
+    return buffer.toString("utf-8");
   } catch (fileErr) {
     console.error(
-      `❌ Virhe tiedoston ${filename} käsittelyssä/parsinnassa:`,
+      `[STORAGE] Virhe tiedoston ${storagePath} käsittelyssä:`,
       fileErr,
     );
+    debugLog(reqId, "storage_parse_error", { prefix, storagePath });
+    return "";
   }
-  return "";
 }
 
 export async function POST(req: Request) {
-  console.time("⏱️ Koko pyyntö yhteensä");
+  const reqId = crypto.randomUUID().slice(0, 8);
+  const tStart = performance.now();
+  const timings: Record<string, number> = {};
+
+  let creditConsumed = false;
+  let authenticatedUserId: string | null = null;
+  let jobTitleForNotice = "";
+  let companyForNotice = "";
+  let aiTimedOut = false;
+
   try {
-    // 2. RATE LIMITING -TARKISTUS
-    const ip = req.headers.get("x-forwarded-for") ?? "127.0.0.1";
-    if (process.env.UPSTASH_REDIS_REST_URL) {
-      const { success } = await ratelimit.limit(`generate_cover_letter_${ip}`);
+    if (!supabaseAdmin) {
+      return NextResponse.json(
+        { error: "Palvelimen tietokantakonfiguraatio puuttuu." },
+        { status: 500 },
+      );
+    }
+
+    // 1. KÄYTTÄJÄN AUTH-TARKISTUS (vain todennettu Bearer-token)
+    const tAuth = performance.now();
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return NextResponse.json(
+        { error: "Kirjaudu sisään uudelleen." },
+        { status: 401 },
+      );
+    }
+
+    const token = authHeader.slice("Bearer ".length).trim();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabaseAdmin.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Istunto on vanhentunut. Kirjaudu sisään uudelleen." },
+        { status: 401 },
+      );
+    }
+
+    authenticatedUserId = user.id;
+    timings.authMs = Math.round(performance.now() - tAuth);
+    debugLog(reqId, "auth_ok", {
+      userId: authenticatedUserId,
+      ms: timings.authMs,
+    });
+
+    // 2. RATE LIMITING -TARKISTUS (IP + todennettu userId)
+    if (ratelimit) {
+      const ip = getClientIp(req);
+      const { success } = await ratelimit.limit(
+        `generate_cover_letter_${authenticatedUserId}_${ip}`,
+      );
       if (!success) {
-        console.timeEnd("⏱️ Koko pyyntö yhteensä");
         return NextResponse.json(
           {
             error:
@@ -129,70 +207,70 @@ export async function POST(req: Request) {
       }
     }
 
-    // 3. KÄYTTÄJÄN AUTH-TARKISTUS
-    const authHeader = req.headers.get("Authorization");
-    let authenticatedUserId: string | null = null;
-
-    if (authHeader) {
-      const token = authHeader.replace("Bearer ", "");
-      const {
-        data: { user },
-      } = await supabaseAdmin.auth.getUser(token);
-      if (user) {
-        authenticatedUserId = user.id;
-      }
-    }
-
-    const body = await req.json();
-    const {
-      jobTitle,
-      company,
-      jobDescription,
-      job_description,
-      userBaseCoverLetter,
-      userId: bodyUserId,
-      userName,
-      location = "Paikkakunta",
-    } = body;
-
-    // ensisijaisesti käytetään todennettua id:tä turvallisuuden vuoksi
-    const userId = authenticatedUserId || bodyUserId;
-
-    if (!userId) {
-      console.timeEnd("⏱️ Koko pyyntö yhteensä");
+    // 3. SYÖTTEIDEN JA API-AVAIMEN VALIDOINTI ENNEN KREDIITIN VELOITUSTA
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
       return NextResponse.json(
-        { error: "Käyttäjää ei tunnistettu. Kirjaudu sisään uudelleen." },
-        { status: 401 },
+        { error: "Virheellinen pyynnön runko." },
+        { status: 400 },
       );
     }
 
-    // 4. KREDIITTIEIDEN TARKISTUS JA VÄHENNYS (RPC) ENNEN ILMOITUKSEN LUONTIA
+    const jobTitle =
+      typeof body.jobTitle === "string"
+        ? body.jobTitle.trim().slice(0, 200)
+        : "";
+    const company =
+      typeof body.company === "string" ? body.company.trim().slice(0, 200) : "";
+    const location =
+      typeof body.location === "string" && body.location.trim()
+        ? body.location.trim().slice(0, 120)
+        : "Paikkakunta";
+    const rawJobDescription = String(
+      body.jobDescription || body.job_description || "",
+    ).slice(0, MAX_JOB_DESC_LENGTH);
+    const userBaseCoverLetter =
+      typeof body.userBaseCoverLetter === "string"
+        ? body.userBaseCoverLetter.slice(0, MAX_BASE_LETTER_LENGTH)
+        : "";
+    const userName =
+      typeof body.userName === "string" ? body.userName.slice(0, 120) : "";
+
+    jobTitleForNotice = jobTitle;
+    companyForNotice = company;
+
+    if (!jobTitle || !company) {
+      return NextResponse.json(
+        { error: "Tehtävänimike ja yritys ovat pakollisia." },
+        { status: 400 },
+      );
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "API-avain puuttuu konfiguraatiosta." },
+        { status: 500 },
+      );
+    }
+
+    // 4. KREDIITTIEIDEN TARKISTUS JA VÄHENNYS (RPC)
+    const tCredit = performance.now();
     const { data: creditSuccess, error: creditError } = await supabaseAdmin.rpc(
       "use_ai_credit",
-      { target_user_id: userId },
+      { target_user_id: authenticatedUserId },
     );
+    timings.creditUseMs = Math.round(performance.now() - tCredit);
 
     if (creditError) {
       console.error("Virhe krediittien tarkistuksessa:", creditError);
-      console.timeEnd("⏱️ Koko pyyntö yhteensä");
       return NextResponse.json(
         { error: "Krediittien tarkistus epäonnistui tietokannassa." },
         { status: 500 },
       );
     }
 
-    // JOS KREDIITIT OVAT LOPUSSA, EI LUODA "KREDIITTI KÄYTETTY" -ILMOITUSTA
     if (!creditSuccess) {
-      await supabaseAdmin.from("notifications").insert({
-        user_id: userId,
-        title: "AI-krediitit loppuneet",
-        message:
-          "Saatekirjeen luonti epäonnistui, koska AI-krediittisi ovat loppu.",
-        type: "warning",
-        read: false,
-      });
-
-      console.timeEnd("⏱️ Koko pyyntö yhteensä");
       return NextResponse.json(
         {
           error:
@@ -202,43 +280,59 @@ export async function POST(req: Request) {
       );
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    creditConsumed = true;
+    debugLog(reqId, "credit_used", {
+      creditSuccess,
+      ms: timings.creditUseMs,
+    });
 
-    if (!apiKey) {
-      console.timeEnd("⏱️ Koko pyyntö yhteensä");
-      return NextResponse.json(
-        { error: "API-avain puuttuu konfiguraatiosta." },
-        { status: 500 },
-      );
-    }
+    // 5. HAETAAN TIEDOSTOJEN NIMET PROFILES-TAULUSTA (palvelinpuolen lähde)
+    const tProfile = performance.now();
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("cv_filename, letter_filename")
+      .eq("id", authenticatedUserId)
+      .maybeSingle();
 
-    const ai = new GoogleGenAI({ apiKey });
-    const rawJobDescription = jobDescription || job_description || "";
+    const cvFilename = normalizeStorageFilename(profile?.cv_filename);
+    const letterFilename = normalizeStorageFilename(profile?.letter_filename);
+    timings.profileMs = Math.round(performance.now() - tProfile);
 
-    let letterFilename = body.letterFilename;
-    let cvFilename = body.cvFilename;
+    debugLog(reqId, "storage_paths_resolved", {
+      rawCv: profile?.cv_filename ?? null,
+      rawLetter: profile?.letter_filename ?? null,
+      cvPath: cvFilename ? `${authenticatedUserId}/cv_${cvFilename}` : null,
+      letterPath: letterFilename
+        ? `${authenticatedUserId}/letter_${letterFilename}`
+        : null,
+      ms: timings.profileMs,
+    });
 
-    // 5. HAETAAN TIEDOSTOJEN NIMET PROFILES-TAULUSTA
-    if (!letterFilename || !cvFilename) {
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("cv_filename, letter_filename")
-        .eq("id", userId)
-        .single();
-
-      if (profile) {
-        cvFilename = cvFilename || profile.cv_filename;
-        letterFilename = letterFilename || profile.letter_filename;
-      }
-    }
-
-    // 6. HAETAAN JA PARSITAAN SEKÄ CV ETTÄ HAKUKIRJE RINNAKKAIN (MITATAAN AIKA)
-    console.time("⏱️ Tiedostojen haku ja parsinta");
+    // 6. HAETAAN JA PARSITAAN SEKÄ CV ETTÄ HAKUKIRJE RINNAKKAIN
+    const tFiles = performance.now();
     const [extractedCvText, extractedLetterText] = await Promise.all([
-      fetchAndParseFile(userId, "cv", cvFilename),
-      fetchAndParseFile(userId, "letter", letterFilename),
+      fetchAndParseFile(
+        supabaseAdmin,
+        authenticatedUserId,
+        "cv",
+        cvFilename,
+        reqId,
+      ),
+      fetchAndParseFile(
+        supabaseAdmin,
+        authenticatedUserId,
+        "letter",
+        letterFilename,
+        reqId,
+      ),
     ]);
-    console.timeEnd("⏱️ Tiedostojen haku ja parsinta");
+    timings.filesMs = Math.round(performance.now() - tFiles);
+
+    debugLog(reqId, "files_parsed", {
+      cvChars: extractedCvText.length,
+      letterChars: extractedLetterText.length,
+      ms: timings.filesMs,
+    });
 
     const combinedBaseText = [
       extractedCvText ? `--- CV TEKSTI ---\n${extractedCvText}` : "",
@@ -334,50 +428,125 @@ EHDOTON SÄÄNTÖ:
 5. Tarkasta että Aloitus + "Koulutus" + "Työkokemus ja käytännön osaaminen" on enintään 190 sanaa, mutta yli 180 sanaa jonka jälkeen sivunvaihto ja "Miksi koen olevani sopiva tähän tehtävään?"
 `;
 
-    // 8. GEMINI-KUTSU (MITATAAN AIKA)
-    console.time("⏱️ Gemini AI kutsu");
+    // 8. GEMINI-KUTSU (yhteisellä aikakatkaisulla molemmille malleille)
+    const tAi = performance.now();
+    const ai = new GoogleGenAI({ apiKey });
+    const aiController = new AbortController();
+    const aiTimeout = setTimeout(() => {
+      aiTimedOut = true;
+      aiController.abort();
+    }, GEMINI_TIMEOUT_MS);
+
     let response;
-    let usedModel = "gemini-3.5-flash";
+    let modelUsed = "gemini-3.5-flash";
 
     try {
-      response = await ai.models.generateContent({
-        model: usedModel,
-        contents: prompt,
-      });
-    } catch (primaryError: any) {
-      console.warn(
-        `Ensisijainen malli (${usedModel}) epäonnistui, yritetään varamallia...`,
-        primaryError?.message,
-      );
-
-      usedModel = "gemini-3.5-flash-lite";
       try {
         response = await ai.models.generateContent({
-          model: usedModel,
+          model: modelUsed,
           contents: prompt,
+          config: {
+            abortSignal: aiController.signal,
+          },
         });
-      } catch (fallbackError: any) {
-        throw fallbackError;
+      } catch (primaryErr) {
+        if (aiController.signal.aborted) {
+          throw primaryErr;
+        }
+        modelUsed = "gemini-3.5-flash-lite";
+        debugLog(reqId, "gemini_fallback", {
+          reason:
+            primaryErr instanceof Error ? primaryErr.message : String(primaryErr),
+        });
+        response = await ai.models.generateContent({
+          model: modelUsed,
+          contents: prompt,
+          config: {
+            abortSignal: aiController.signal,
+          },
+        });
       }
+    } finally {
+      clearTimeout(aiTimeout);
     }
-    console.timeEnd("⏱️ Gemini AI kutsu");
 
-    // 9. LISÄTÄÄN ONNISTUNUT ILMOITUS VAIN KUN GENEROINTI ON VALMIS
+    timings.geminiMs = Math.round(performance.now() - tAi);
+
+    const letterText = response?.text?.trim();
+    if (!letterText) {
+      throw new Error("EMPTY_AI_RESPONSE");
+    }
+
+    timings.totalMs = Math.round(performance.now() - tStart);
+    debugLog(reqId, "gemini_done", {
+      modelUsed,
+      outChars: letterText.length,
+      timings,
+    });
+
+    // 9. ILMOITUS ONNISTUNEESTA GENEROINNISTA
     await supabaseAdmin.from("notifications").insert({
-      user_id: userId,
+      user_id: authenticatedUserId,
       title: "AI-krediitti käytetty",
       message: `Saatekirje luotu kohteelle ${jobTitle} (${company}). Jäljellä olevat krediitit päivitetty.`,
       type: "success",
       read: false,
     });
 
-    console.timeEnd("⏱️ Koko pyyntö yhteensä");
-    return NextResponse.json({ coverLetter: response.text });
-  } catch (error: any) {
-    console.timeEnd("⏱️ Koko pyyntö yhteensä");
+    return NextResponse.json(
+      {
+        coverLetter: letterText,
+        ...(DEBUG_ENABLED ? { debug: { reqId, modelUsed, timings } } : {}),
+      },
+      {
+        headers: DEBUG_ENABLED
+          ? {
+              "x-debug-req-id": reqId,
+              "x-debug-total-ms": String(timings.totalMs),
+            }
+          : undefined,
+      },
+    );
+  } catch (error: unknown) {
+    timings.totalMs = Math.round(performance.now() - tStart);
     console.error("Gemini API backend virhe:", error);
+    debugLog(reqId, "request_failed", {
+      creditConsumed,
+      aiTimedOut,
+      timings,
+      errorName: (error as { name?: string })?.name,
+    });
 
-    if (error?.status === 429 || error?.message?.includes("quota")) {
+    if (creditConsumed && authenticatedUserId && supabaseAdmin) {
+      const { data: refunded, error: refundError } = await supabaseAdmin.rpc(
+        "refund_ai_credit",
+        { target_user_id: authenticatedUserId },
+      );
+
+      debugLog(reqId, "refund_result", {
+        refunded: Boolean(refunded),
+        refundError: refundError?.message ?? null,
+      });
+
+      if (refundError || !refunded) {
+        console.error("[CREDITS] Krediitin palautus epäonnistui:", refundError);
+      } else if (jobTitleForNotice && companyForNotice) {
+        try {
+          await supabaseAdmin.from("notifications").insert({
+            user_id: authenticatedUserId,
+            title: "AI-krediitti palautettu",
+            message: `Saatekirjeen luonti kohteelle ${jobTitleForNotice} (${companyForNotice}) epäonnistui, joten 1 AI-krediitti palautettiin.`,
+            type: "info",
+            read: false,
+          });
+        } catch (noticeErr) {
+          console.error("[NOTIFICATIONS] Palautusilmoitus epäonnistui:", noticeErr);
+        }
+      }
+    }
+
+    const errObj = error as { status?: number; message?: string; name?: string };
+    if (errObj?.status === 429 || errObj?.message?.includes("quota")) {
       return NextResponse.json(
         {
           error:
@@ -387,11 +556,22 @@ EHDOTON SÄÄNTÖ:
       );
     }
 
+    if (
+      aiTimedOut ||
+      errObj?.name === "TimeoutError" ||
+      errObj?.name === "AbortError"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Hakemuksen generointi aikakatkaistiin. Krediitti on palautettu, yritä uudelleen.",
+        },
+        { status: 504 },
+      );
+    }
+
     return NextResponse.json(
-      {
-        error:
-          error?.message || "Saatekirjeen generointi epäonnistui palvelimella.",
-      },
+      { error: "Saatekirjeen generointi epäonnistui palvelimella." },
       { status: 500 },
     );
   }
