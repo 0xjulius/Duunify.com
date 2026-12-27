@@ -110,7 +110,7 @@ export default function DashboardPage() {
   const [open, setOpen] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [isDemoClick, setIsDemoClick] = useState(false);
-  
+
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
   const [userName, setUserName] = useState<string>("");
 
@@ -119,7 +119,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchDashboardStats();
-    
+
     const hasSeenWelcome = localStorage.getItem("duunify_welcome_seen");
     if (!hasSeenWelcome) {
       const timer = setTimeout(() => {
@@ -141,7 +141,10 @@ export default function DashboardPage() {
       return;
     }
 
-    const name = session.user.user_metadata?.full_name || session.user.user_metadata?.name || "";
+    const name =
+      session.user.user_metadata?.full_name ||
+      session.user.user_metadata?.name ||
+      "";
     if (name) setUserName(name);
 
     const { data: applications, error } = await supabase
@@ -319,250 +322,260 @@ export default function DashboardPage() {
     stats.total > 0 ? Math.round((stats.ghosted / stats.total) * 100) : 0;
 
   return (
-    <div className="flex flex-row min-h-screen bg-slate-100 dark:bg-[#0d0f18] overflow-x-hidden bg-gradient-to-br from-violet-50 via-pink-50 to-sky-50 dark:from-[#0d0f18] dark:via-[#111322] dark:to-[#0a0c14]">
+    <div className="flex flex-row items-start min-h-screen w-full bg-white dark:bg-[#0d0f18]">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 isolate bg-white dark:bg-[#0d0f18]">
         <Header />
 
-        <main className="flex-1 flex flex-col p-4 pb-28 md:p-8 md:pb-8 lg:p-10 w-full max-w-[1600px] mx-auto gap-10">
-          <ApplicationDialog
-            app={selectedApplication}
-            open={open}
-            onOpenChange={setOpen}
-          />
+        <main className="relative flex-1 flex flex-col min-w-0 overflow-x-clip bg-gradient-to-br from-violet-50 via-pink-50 to-sky-50 dark:from-[#0d0f18] dark:via-[#111322] dark:to-[#0a0c14] print:rounded-none print:bg-white">
+          <div className="flex-1 flex flex-col p-4 pb-28 md:p-8 md:pb-8 lg:p-10 w-full max-w-[1600px] mx-auto gap-10">
+            <ApplicationDialog
+              app={selectedApplication}
+              open={open}
+              onOpenChange={setOpen}
+            />
 
-          <DashboardHeader />
+            <DashboardHeader />
 
-          <div className="flex flex-col gap-6">
-            <section className="grid gap-6 grid-cols-12">
-              {loading ? (
-                <>
-                  <div className="col-span-6 md:col-span-4">
-                    <StatsSkeleton />
-                  </div>
-                  <div className="col-span-6 md:col-span-4">
-                    <StatsSkeleton />
-                  </div>
-                  <div className="col-span-12 md:col-span-4">
-                    <StatsSkeleton />
-                  </div>
-                  <div className="col-span-6 md:col-span-3">
-                    <StatsSkeleton />
-                  </div>
-                  <div className="col-span-6 md:col-span-3">
-                    <StatsSkeleton />
-                  </div>
-                  <div className="col-span-6 md:col-span-3">
-                    <StatsSkeleton />
-                  </div>
-                  <div className="col-span-6 md:col-span-3">
-                    <StatsSkeleton />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="col-span-6 md:col-span-4">
-                    <StatsCard
-                      title="Hakemukset"
-                      value={stats.total}
-                      subtitle={
-                        <span className="line-clamp-2 text-xs sm:text-sm">
-                          hakemuksia jätetty
-                        </span>
-                      }
-                      color="blue"
-                      icon={<Briefcase className="h-6 w-6" />}
-                      onClick={() => setActiveStatFilter("total")}
-                    />
-                  </div>
-                  <div className="col-span-6 md:col-span-4">
-                    <StatsCard
-                      title="Meneillään"
-                      value={stats.pending}
-                      subtitle={
-                        <span className="line-clamp-2 text-xs sm:text-sm">
-                          {stats.pending > 0
-                            ? "Vireillään olevat haut"
-                            : "Ei aktiivisia hakuja"}
-                        </span>
-                      }
-                      color="amber"
-                      icon={<Clock className="h-6 w-6" />}
-                      onClick={() => setActiveStatFilter("pending")}
-                    />
-                  </div>
-                  <div className="col-span-12 md:col-span-4">
-                    <GhostedCard
-                      value={stats.ghosted}
-                      percentage={ghostedPercentage}
-                      onClick={() => setActiveStatFilter("ghosted")}
-                    />
-                  </div>
-
-                  <div className="col-span-6 md:col-span-3">
-                    <StatsCard
-                      title="Tallennetut"
-                      value={stats.favorites}
-                      subtitle={
-                        <span className="flex items-center gap-1 line-clamp-2 text-xs sm:text-sm">
-                          <Link
-                            href="/favorites"
-                            className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 hover:underline font-medium"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            Katso suosikit{" "}
-                            <ArrowRight className="h-3 w-3 shrink-0" />
-                          </Link>
-                        </span>
-                      }
-                      color="amber"
-                      icon={<Star className="h-6 w-6" />}
-                      onClick={() => setActiveStatFilter("favorites")}
-                    />
-                  </div>
-                  <div className="col-span-6 md:col-span-3">
-                    <StatsCard
-                      title="Haastattelut"
-                      value={stats.interviews}
-                      subtitle={
-                        <span className="line-clamp-2 text-xs sm:text-sm">
-                          {interviewPercentage} % hakemuksista
-                        </span>
-                      }
-                      color="violet"
-                      icon={<Calendar className="h-6 w-6" />}
-                      onClick={() => setActiveStatFilter("interviews")}
-                    />
-                  </div>
-                  <div className="col-span-6 md:col-span-3">
-                    <StatsCard
-                      title="Tarjoukset"
-                      value={stats.offers}
-                      subtitle={
-                        <span className="line-clamp-2 text-xs sm:text-sm">
-                          {stats.offers > 0
-                            ? "Upea saavutus! 🎉"
-                            : "Ovia avautuu pian.."}
-                        </span>
-                      }
-                      color="green"
-                      icon={<CheckCircle2 className="h-6 w-6" />}
-                      onClick={() => setActiveStatFilter("offers")}
-                    />
-                  </div>
-                  <div className="col-span-6 md:col-span-3">
-                    <StatsCard
-                      title="Päättyneet"
-                      value={stats.rejected}
-                      subtitle={
-                        <span className="line-clamp-2 text-xs sm:text-sm">
-                          {stats.rejected === 0
-                            ? "Ei vielä hylkäyksiä!"
-                            : "Ei valitut hakemukset"}
-                        </span>
-                      }
-                      color="red"
-                      icon={<XCircle className="h-6 w-6" />}
-                      onClick={() => setActiveStatFilter("rejected")}
-                    />
-                  </div>
-                </>
-              )}
-            </section>
-
-            <section className="flex flex-col gap-6 mt-4">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                <div className="md:col-span-3 flex flex-col gap-6">
-                  {loading ? (
-                    <>
-                      <ImpactRatingSkeleton />
-                      <ImpactRatingSkeleton />
-                    </>
-                  ) : (
-                    <>
-                      <ImpactRatingCard
-                        pending={stats.pending || 0}
-                        rejected={stats.rejected || 0}
-                        favorites={stats.favorites || 0}
+            <div className="flex flex-col gap-6">
+              <section className="grid gap-6 grid-cols-12 items-stretch">
+                {loading ? (
+                  <>
+                    <div className="col-span-6 md:col-span-4 flex flex-col [&>*]:flex-1">
+                      <StatsSkeleton />
+                    </div>
+                    <div className="col-span-6 md:col-span-4 flex flex-col [&>*]:flex-1">
+                      <StatsSkeleton />
+                    </div>
+                    <div className="col-span-12 md:col-span-4 flex flex-col [&>*]:flex-1">
+                      <StatsSkeleton />
+                    </div>
+                    <div className="col-span-6 md:col-span-3 flex flex-col [&>*]:flex-1">
+                      <StatsSkeleton />
+                    </div>
+                    <div className="col-span-6 md:col-span-3 flex flex-col [&>*]:flex-1">
+                      <StatsSkeleton />
+                    </div>
+                    <div className="col-span-6 md:col-span-3 flex flex-col [&>*]:flex-1">
+                      <StatsSkeleton />
+                    </div>
+                    <div className="col-span-6 md:col-span-3 flex flex-col [&>*]:flex-1">
+                      <StatsSkeleton />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="col-span-6 md:col-span-4 flex flex-col [&>*]:flex-1">
+                      <StatsCard
+                        title="Hakemukset"
+                        value={stats.total}
+                        subtitle={
+                          <span className="line-clamp-2 text-xs sm:text-sm">
+                            hakemuksia jätetty
+                          </span>
+                        }
+                        color="blue"
+                        icon={<Briefcase className="h-6 w-6" />}
+                        onClick={() => setActiveStatFilter("total")}
                       />
-                      <ConsistencyCard percentage={stats.consistency || 0} />
-                    </>
-                  )}
+                    </div>
+                    <div className="col-span-6 md:col-span-4 flex flex-col [&>*]:flex-1">
+                      <StatsCard
+                        title="Meneillään"
+                        value={stats.pending}
+                        subtitle={
+                          <span className="line-clamp-2 text-xs sm:text-sm">
+                            {stats.pending > 0
+                              ? "Vireillään olevat haut"
+                              : "Ei aktiivisia hakuja"}
+                          </span>
+                        }
+                        color="amber"
+                        icon={<Clock className="h-6 w-6" />}
+                        onClick={() => setActiveStatFilter("pending")}
+                      />
+                    </div>
+                    <div className="col-span-12 md:col-span-4 flex flex-col [&>*]:flex-1">
+                      <GhostedCard
+                        value={stats.ghosted}
+                        percentage={ghostedPercentage}
+                        onClick={() => setActiveStatFilter("ghosted")}
+                      />
+                    </div>
+
+                    <div className="col-span-6 md:col-span-3 flex flex-col [&>*]:flex-1">
+                      <StatsCard
+                        title="Tallennetut"
+                        value={stats.favorites}
+                        subtitle={
+                          <span className="flex items-center gap-1 line-clamp-2 text-xs sm:text-sm">
+                            <Link
+                              href="/favorites"
+                              className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 hover:underline font-medium"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              Katso suosikit{" "}
+                              <ArrowRight className="h-3 w-3 shrink-0" />
+                            </Link>
+                          </span>
+                        }
+                        color="amber"
+                        icon={<Star className="h-6 w-6" />}
+                        onClick={() => setActiveStatFilter("favorites")}
+                      />
+                    </div>
+                    <div className="col-span-6 md:col-span-3 flex flex-col [&>*]:flex-1">
+                      <StatsCard
+                        title="Haastattelut"
+                        value={stats.interviews}
+                        subtitle={
+                          <span className="line-clamp-2 text-xs sm:text-sm">
+                            {interviewPercentage} % hakemuksista
+                          </span>
+                        }
+                        color="violet"
+                        icon={<Calendar className="h-6 w-6" />}
+                        onClick={() => setActiveStatFilter("interviews")}
+                      />
+                    </div>
+                    <div className="col-span-6 md:col-span-3 flex flex-col [&>*]:flex-1">
+                      <StatsCard
+                        title="Tarjoukset"
+                        value={stats.offers}
+                        subtitle={
+                          <span className="line-clamp-2 text-xs sm:text-sm">
+                            {stats.offers > 0
+                              ? "Upea saavutus! 🎉"
+                              : "Ovia avautuu pian.."}
+                          </span>
+                        }
+                        color="green"
+                        icon={<CheckCircle2 className="h-6 w-6" />}
+                        onClick={() => setActiveStatFilter("offers")}
+                      />
+                    </div>
+                    <div className="col-span-6 md:col-span-3 flex flex-col [&>*]:flex-1">
+                      <StatsCard
+                        title="Päättyneet"
+                        value={stats.rejected}
+                        subtitle={
+                          <span className="line-clamp-2 text-xs sm:text-sm">
+                            {stats.rejected === 0
+                              ? "Ei vielä hylkäyksiä!"
+                              : "Ei valitut hakemukset"}
+                          </span>
+                        }
+                        color="red"
+                        icon={<XCircle className="h-6 w-6" />}
+                        onClick={() => setActiveStatFilter("rejected")}
+                      />
+                    </div>
+                  </>
+                )}
+              </section>
+
+              <section className="flex flex-col gap-6 mt-4">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+                  <div className="md:col-span-3 flex flex-col gap-6 h-auto md:h-[520px] min-h-0">
+                    {loading ? (
+                      <>
+                        <ImpactRatingSkeleton />
+                        <ImpactRatingSkeleton />
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex-1 min-h-0 flex flex-col [&>*]:h-full [&>*]:flex-1">
+                          <ImpactRatingCard
+                            pending={stats.pending || 0}
+                            rejected={stats.rejected || 0}
+                            favorites={stats.favorites || 0}
+                          />
+                        </div>
+                        <div className="flex-1 min-h-0 flex flex-col [&>*]:h-full [&>*]:flex-1">
+                          <ConsistencyCard percentage={stats.consistency || 0} />
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="md:col-span-9 grid grid-cols-1 md:grid-cols-2 gap-6 h-auto md:h-[520px] min-h-0">
+                    {loading ? (
+                      <>
+                        <ChartSkeleton className="h-full min-h-[300px]" />
+                        <ChartSkeleton className="h-full min-h-[300px]" />
+                      </>
+                    ) : (
+                      <>
+                        <div className="h-full min-h-0 flex flex-col [&>*]:h-full [&>*]:flex-1 [&>*]:min-h-0">
+                          <LocationsChart />
+                        </div>
+                        <div className="h-full min-h-0 flex flex-col [&>*]:h-full [&>*]:flex-1 [&>*]:min-h-0">
+                          <ApplicationsChart />
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                <div className="md:col-span-9 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {loading ? (
-                    <>
-                      <ChartSkeleton className="h-[300px]" />
-                      <ChartSkeleton className="h-[300px]" />
-                    </>
-                  ) : (
-                    <>
-                      <LocationsChart />
-                      <ApplicationsChart />
-                    </>
-                  )}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                  <div className="lg:col-span-8 flex flex-col [&>*]:flex-1">
+                    {loading ? (
+                      <ChartSkeleton className="h-full min-h-[400px]" />
+                    ) : (
+                      <ApplicationTrendChart />
+                    )}
+                  </div>
+                  <div className="lg:col-span-4 flex flex-col [&>*]:flex-1">
+                    {loading ? (
+                      <ChartSkeleton className="h-full min-h-[400px]" />
+                    ) : (
+                      <ActivityHeatmap />
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-8">
-                  {loading ? (
-                    <ChartSkeleton className="h-[400px]" />
-                  ) : (
-                    <ApplicationTrendChart />
-                  )}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-16 items-stretch">
+                  <div className="lg:col-span-8 flex flex-col [&>*]:flex-1">
+                    {loading ? (
+                      <ChartSkeleton className="h-full min-h-[500px]" />
+                    ) : (
+                      <RecentApplications
+                        onOpenApplication={(app) => {
+                          setSelectedApplication(app);
+                          setOpen(true);
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div className="lg:col-span-4 flex flex-col [&>*]:flex-1">
+                    {loading ? (
+                      <ChartSkeleton className="h-full min-h-[500px]" />
+                    ) : (
+                      <UpcomingDeadlines
+                        onOpenApplication={(app) => {
+                          setSelectedApplication(app);
+                          setOpen(true);
+                        }}
+                      />
+                    )}
+                  </div>
                 </div>
-                <div className="lg:col-span-4">
-                  {loading ? (
-                    <ChartSkeleton className="h-[400px]" />
-                  ) : (
-                    <ActivityHeatmap />
-                  )}
-                </div>
-              </div>
+              </section>
+            </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-16">
-                <div className="lg:col-span-8">
-                  {loading ? (
-                    <ChartSkeleton className="h-[500px]" />
-                  ) : (
-                    <RecentApplications
-                      onOpenApplication={(app) => {
-                        setSelectedApplication(app);
-                        setOpen(true);
-                      }}
-                    />
-                  )}
-                </div>
-                <div className="lg:col-span-4">
-                  {loading ? (
-                    <ChartSkeleton className="h-[500px]" />
-                  ) : (
-                    <UpcomingDeadlines
-                      onOpenApplication={(app) => {
-                        setSelectedApplication(app);
-                        setOpen(true);
-                      }}
-                    />
-                  )}
-                </div>
-              </div>
-            </section>
+            <LoginModal
+              isOpen={showLoginModal}
+              onClose={() => setShowLoginModal(false)}
+              onSuccess={() => setShowLoginModal(false)}
+            />
+
+            <WelcomeModal
+              isOpen={showWelcomeModal}
+              onClose={handleCloseWelcomeModal}
+              userName={userName}
+            />
           </div>
-
-          <LoginModal
-            isOpen={showLoginModal}
-            onClose={() => setShowLoginModal(false)}
-            onSuccess={() => setShowLoginModal(false)}
-          />
-
-          <WelcomeModal 
-            isOpen={showWelcomeModal} 
-            onClose={handleCloseWelcomeModal} 
-            userName={userName}
-          />
         </main>
       </div>
 

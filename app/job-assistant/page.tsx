@@ -67,11 +67,11 @@ export default function JobAssistantPage() {
     <div className="flex min-h-screen bg-slate-100 dark:bg-[#0d0f18] bg-gradient-to-br from-violet-50 via-pink-50 to-sky-50 dark:from-[#0d0f18] dark:via-[#111322] dark:to-[#0a0c14] text-slate-900 dark:text-slate-100">
       <Sidebar />
 
-      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <main className="flex-1 flex flex-col min-w-0 overflow-x-clip isolate">
         {/* YLÄPALKKI (HEADER) */}
         <Header />
 
-        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24 lg:pb-12">
           {/* YHTENÄINEN PAGEHERO */}
           <PageHero
             icon={Sparkles}
