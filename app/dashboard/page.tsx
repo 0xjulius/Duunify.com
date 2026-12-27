@@ -129,6 +129,21 @@ export default function DashboardPage() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!activeStatFilter) return;
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    };
+  }, [activeStatFilter]);
+
   async function fetchDashboardStats() {
     setLoading(true);
 
@@ -325,7 +340,7 @@ export default function DashboardPage() {
     <div className="flex flex-row items-start min-h-screen w-full bg-white dark:bg-[#0d0f18]">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0 isolate bg-white dark:bg-[#0d0f18]">
+      <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-[#0d0f18]">
         <Header />
 
         <main className="relative flex-1 flex flex-col min-w-0 overflow-x-clip bg-gradient-to-br from-violet-50 via-pink-50 to-sky-50 dark:from-[#0d0f18] dark:via-[#111322] dark:to-[#0a0c14] print:rounded-none print:bg-white">
@@ -582,7 +597,7 @@ export default function DashboardPage() {
       {/* STATS MODAL */}
       <div
         onClick={() => setActiveStatFilter(null)}
-        className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm transition-all duration-300 cursor-pointer ${
+        className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm overscroll-contain transition-all duration-300 cursor-pointer ${
           activeStatFilter
             ? "opacity-100 pointer-events-auto"
             : "opacity-0 pointer-events-none"
@@ -615,7 +630,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Modal Content */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 divide-y divide-slate-100 dark:divide-slate-800/60">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 divide-y divide-slate-100 dark:divide-slate-800/60">
             {getStatModalJobs().length === 0 ? (
               <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">
                 Ei hakemuksia tässä kategoriassa.

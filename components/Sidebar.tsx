@@ -36,13 +36,27 @@ const NAV_ITEMS = [
   { icon: SquareActivity, label: "Toimintaloki", href: "/history" },
 ];
 
+const QUICK_ADD_DIALOG_SELECTOR = '[data-quick-add-open="true"]';
+
+function isAdminUser(user: any, profileRole?: string | null): boolean {
+  const role =
+    profileRole || user?.app_metadata?.role || user?.user_metadata?.role || "";
+  return (
+    String(role).toLowerCase() === "admin" ||
+    Boolean(user?.app_metadata?.is_admin) ||
+    Boolean(user?.user_metadata?.is_admin)
+  );
+}
+
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [user, setUser] = useState<any>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   const { showLogout } = useModal();
   const pathname = usePathname();
@@ -82,13 +96,75 @@ export default function Sidebar() {
   }, [collapsed, mounted, isMobile]);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    let cancelled = false;
+
+    const syncUserAndRole = async (nextUser: any) => {
+      if (cancelled) return;
+      setUser(nextUser);
+
+      if (!nextUser) {
+        setIsAdmin(false);
+        return;
+      }
+
+      if (isAdminUser(nextUser)) {
+        setIsAdmin(true);
+        return;
+      }
+
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", nextUser.id)
+          .maybeSingle();
+
+        if (!cancelled) {
+          setIsAdmin(isAdminUser(nextUser, profile?.role ?? null));
+        }
+      } catch {
+        if (!cancelled) {
+          setIsAdmin(false);
+        }
+      }
+    };
+
+    supabase.auth.getUser().then(({ data }) => {
+      syncUserAndRole(data.user ?? null);
+    });
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_, session) => {
-      setUser(session?.user ?? null);
+      syncUserAndRole(session?.user ?? null);
     });
-    return () => subscription.unsubscribe();
+
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncQuickAddState = () => {
+      const open = Boolean(document.querySelector(QUICK_ADD_DIALOG_SELECTOR));
+      setIsAddModalOpen(open);
+      if (open) {
+        setShowMore(false);
+      }
+    };
+
+    syncQuickAddState();
+
+    const observer = new MutationObserver(syncQuickAddState);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-quick-add-open"],
+    });
+
+    return () => observer.disconnect();
   }, []);
 
   const toggleDarkMode = () => {
@@ -119,7 +195,12 @@ export default function Sidebar() {
 
     return (
       <>
-        <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#131622]/95 backdrop-blur-2xl pb-[env(safe-area-inset-bottom)] shadow-lg">
+        <nav
+          aria-hidden={isAddModalOpen}
+          className={`fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#131622]/95 backdrop-blur-2xl pb-[env(safe-area-inset-bottom)] shadow-lg transition-opacity duration-200 ${
+            isAddModalOpen ? "pointer-events-none select-none" : ""
+          }`}
+        >
           <div className="grid grid-cols-5 h-16 px-2">
             {primaryItems.map((item) => {
               const active =
@@ -185,13 +266,13 @@ export default function Sidebar() {
 
         {/* "Lisää toimintoja" -arkki animaatioilla */}
         <AnimatePresence>
-          {showMore && (
+          {showMore && !isAddModalOpen && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-50 flex items-end bg-slate-950/60 backdrop-blur-sm"
+              className="fixed inset-0 z-40 flex items-end bg-slate-950/60 backdrop-blur-sm"
               onClick={() => setShowMore(false)}
             >
               <motion.div
@@ -277,6 +358,12 @@ export default function Sidebar() {
                   </Link>
                 </div>
 
+                {isAdmin && (
+                  <div className="mb-4" onClick={() => setShowMore(false)}>
+                    <AdminCard collapsed={false} />
+                  </div>
+                )}
+
                 <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#181b2a]/60 mb-2">
                   {avatarUrl ? (
                     <img
@@ -334,7 +421,10 @@ export default function Sidebar() {
       />
 
       <aside
-        className={`fixed top-0 left-0 h-screen max-h-screen z-30 transition-all duration-300 ${widthClass} bg-white dark:bg-[#0d0f18] flex flex-col overflow-hidden select-none`}
+        aria-hidden={isAddModalOpen}
+        className={`fixed top-0 left-0 h-screen max-h-screen z-20 transition-all duration-300 ${widthClass} bg-white dark:bg-[#0d0f18] flex flex-col overflow-hidden select-none ${
+          isAddModalOpen ? "pointer-events-none" : ""
+        }`}
       >
         {/* HEADER */}
         <div className="relative h-20 shrink-0 flex items-center px-5">
@@ -522,9 +612,7 @@ function SidebarItem({
         />
       )}
       <span
-        className={
-          active ? "text-white" : "text-slate-600 dark:text-slate-400"
-        }
+        className={active ? "text-white" : "text-slate-600 dark:text-slate-400"}
       >
         {icon}
       </span>

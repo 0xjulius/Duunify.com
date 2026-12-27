@@ -22,11 +22,32 @@ import {
 const DIALOG_SELECTOR =
   '[role="dialog"], [data-slot="dialog-content"], [data-radix-dialog-content]';
 
+const STATS_MODAL_SELECTOR = '[data-stats-modal-open="true"]';
+
+const OPEN_MENU_SELECTOR = [
+  '[data-radix-popper-content-wrapper]',
+  '[data-radix-menu-content][data-state="open"]',
+  '[data-slot="dropdown-menu-content"][data-state="open"]',
+  '[data-slot="popover-content"][data-state="open"]',
+  '[role="menu"][data-state="open"]',
+].join(", ");
+
+function isScrollLocked(): boolean {
+  if (typeof document === "undefined") return false;
+  return (
+    Boolean(document.querySelector(STATS_MODAL_SELECTOR)) ||
+    document.body.style.overflow === "hidden" ||
+    document.documentElement.style.overflow === "hidden"
+  );
+}
+
 export default function Header() {
   const [user, setUser] = useState<any>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [hideHeader, setHideHeader] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isScrollLockActive, setIsScrollLockActive] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [hasScrolled, setHasScrolled] = useState(false);
   const { showLogout } = useModal();
@@ -36,10 +57,20 @@ export default function Header() {
     new WeakMap(),
   );
   const isDialogOpenRef = useRef(false);
+  const isMenuOpenRef = useRef(false);
+  const isScrollLockRef = useRef(false);
 
   useEffect(() => {
     isDialogOpenRef.current = isDialogOpen;
   }, [isDialogOpen]);
+
+  useEffect(() => {
+    isMenuOpenRef.current = isMenuOpen;
+  }, [isMenuOpen]);
+
+  useEffect(() => {
+    isScrollLockRef.current = isScrollLockActive;
+  }, [isScrollLockActive]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 1023px)");
@@ -66,18 +97,36 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    const syncDialogState = () => {
-      const open = Boolean(document.querySelector(DIALOG_SELECTOR));
-      isDialogOpenRef.current = open;
-      setIsDialogOpen(open);
+    const syncOverlayState = () => {
+      const dialogOpen = Boolean(document.querySelector(DIALOG_SELECTOR));
+      isDialogOpenRef.current = dialogOpen;
+      setIsDialogOpen(dialogOpen);
+
+      const menuOpen = Boolean(document.querySelector(OPEN_MENU_SELECTOR));
+      isMenuOpenRef.current = menuOpen;
+      setIsMenuOpen(menuOpen);
+
+      const locked = isScrollLocked();
+      isScrollLockRef.current = locked;
+      setIsScrollLockActive(locked);
+
+      if (menuOpen || locked) {
+        setHideHeader(false);
+      }
     };
 
-    syncDialogState();
+    syncOverlayState();
 
-    const observer = new MutationObserver(syncDialogState);
+    const observer = new MutationObserver(syncOverlayState);
     observer.observe(document.body, {
       childList: true,
       subtree: true,
+      attributes: true,
+      attributeFilter: ["data-state", "aria-expanded", "data-stats-modal-open", "style"],
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["style"],
     });
 
     return () => observer.disconnect();
@@ -105,9 +154,22 @@ export default function Header() {
       const target = event.target as HTMLElement | null;
 
       if (
+        isScrollLockRef.current ||
+        isScrollLocked() ||
         isDialogOpenRef.current ||
-        (target instanceof Element && target.closest(DIALOG_SELECTOR))
+        (target instanceof Element &&
+          (target.closest(DIALOG_SELECTOR) || target.closest(STATS_MODAL_SELECTOR)))
       ) {
+        setHideHeader(false);
+        return;
+      }
+
+      if (
+        isMenuOpenRef.current ||
+        (target instanceof Element && target.closest(OPEN_MENU_SELECTOR)) ||
+        Boolean(document.querySelector(OPEN_MENU_SELECTOR))
+      ) {
+        setHideHeader(false);
         return;
       }
 
@@ -158,7 +220,8 @@ export default function Header() {
     user?.email?.split("@")[0] ||
     "Käyttäjä";
 
-  const effectivelyHidden = hideHeader;
+  const isOverlayLocked = isMenuOpen || isScrollLockActive;
+  const effectivelyHidden = hideHeader && !isOverlayLocked;
 
   const headerSizeClasses = effectivelyHidden
     ? isMobile
@@ -171,8 +234,10 @@ export default function Header() {
       <header
         ref={headerRef}
         className={`relative w-full max-w-full bg-white dark:bg-[#0d0f18] sticky top-0 z-20 isolate ${
-          hasScrolled ? "transition-[height,padding] duration-300 ease-out" : ""
-        } ${headerSizeClasses} ${isDialogOpen && hideHeader ? "hidden" : ""}`}
+          hasScrolled && !isOverlayLocked
+            ? "transition-[height,padding] duration-300 ease-out"
+            : ""
+        } ${headerSizeClasses} ${isDialogOpen && effectivelyHidden ? "hidden" : ""}`}
       >
         <svg
           aria-hidden="true"
@@ -186,8 +251,10 @@ export default function Header() {
         </svg>
 
         <div
-          className={`h-full w-full flex items-center justify-between overflow-hidden ${
-            hasScrolled ? "transition-all duration-200 ease-out" : ""
+          className={`h-full w-full flex items-center justify-between overflow-x-clip overflow-y-visible ${
+            hasScrolled && !isOverlayLocked
+              ? "transition-all duration-200 ease-out"
+              : ""
           } ${
             effectivelyHidden
               ? "opacity-0 -translate-y-3 pointer-events-none"
@@ -205,7 +272,7 @@ export default function Header() {
             </Link>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 overflow-visible">
             <AiCreditsBadge />
 
             <button
@@ -220,7 +287,7 @@ export default function Header() {
 
             <NotificationsDropdown />
 
-            <DropdownMenu>
+            <DropdownMenu onOpenChange={(open) => setIsMenuOpen(open)}>
               <DropdownMenuTrigger className="flex items-center gap-2 p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 transition outline-none cursor-pointer shrink-0">
                 <div className="h-8 w-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-sm overflow-hidden shrink-0">
                   {user?.user_metadata?.avatar_url ? (

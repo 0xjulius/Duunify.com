@@ -228,7 +228,7 @@ export default function SavedJobsPage() {
     <div className="min-h-screen flex bg-slate-100 dark:bg-[#0d0f18] bg-gradient-to-br from-violet-50 via-pink-50 to-sky-50 dark:from-[#0d0f18] dark:via-[#111322] dark:to-[#0a0c14] transition-colors duration-300 text-slate-900 dark:text-slate-50">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip isolate">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
         <Header />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-[1600px] mx-auto w-full flex flex-col gap-6">

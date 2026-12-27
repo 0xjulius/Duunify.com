@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -14,7 +14,6 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 
-// Shadcn UI Select -tuonnit
 import {
   Select,
   SelectContent,
@@ -54,8 +53,23 @@ export default function QuickAddApplication({
   const [loading, setLoading] = useState(false);
   const [autoFilling, setAutoFilling] = useState(false);
   const [showFields, setShowFields] = useState(false);
-  const [dataFetched, setDataFetched] = useState(false); // Uusi tila kertomaan onnistuneesta hausta
+  const [dataFetched, setDataFetched] = useState(false);
   const [formData, setFormData] = useState(initialFormData);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    };
+  }, [open]);
 
   const handleModalClose = () => {
     setShowFields(false);
@@ -130,7 +144,7 @@ export default function QuickAddApplication({
             ? data.datePosted.split("T")[0]
             : prev.date_posted,
         }));
-        setDataFetched(true); // Merkitään tiedot haetuiksi
+        setDataFetched(true);
         toast.success("Tiedot haettu automaattisesti!");
       } else {
         toast.error(
@@ -160,14 +174,12 @@ export default function QuickAddApplication({
         return;
       }
 
-      const minSalary = formData.salary_min
-        ? Number(formData.salary_min)
-        : null;
-      const maxSalary = formData.salary_max
-        ? Number(formData.salary_max)
-        : null;
+      const minSalary =
+        formData.salary_min !== "" ? Number(formData.salary_min) : null;
+      const maxSalary =
+        formData.salary_max !== "" ? Number(formData.salary_max) : null;
 
-      if (minSalary && maxSalary && minSalary > maxSalary) {
+      if (minSalary !== null && maxSalary !== null && minSalary > maxSalary) {
         toast.error("Minimipalkka ei voi olla suurempi kuin maksimipalkka.");
         setLoading(false);
         return;
@@ -207,13 +219,8 @@ export default function QuickAddApplication({
 
       toast.success("Hakemus tallennettu onnistuneesti!");
 
-      setShowFields(false);
-      setDataFetched(false);
-      setFormData(initialFormData);
-
-      if (onSuccess) onSuccess();
       handleModalClose();
-
+      if (onSuccess) onSuccess();
       router.push("/applications");
     } catch (err: any) {
       console.error("Virhe tallennettaessa:", err.message);
@@ -226,13 +233,16 @@ export default function QuickAddApplication({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div
+          data-quick-add-open="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto overscroll-contain"
+        >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-950/65 backdrop-blur-md"
             onClick={handleModalClose}
           />
 
@@ -243,7 +253,6 @@ export default function QuickAddApplication({
             transition={{ duration: 0.2, ease: "easeOut" }}
             className="relative z-10 w-full max-w-2xl max-h-[85vh] flex flex-col bg-white dark:bg-[#181b26] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-auto"
           >
-            {/* Header */}
             <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/20 shrink-0">
               <div>
                 <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -254,6 +263,7 @@ export default function QuickAddApplication({
                 </p>
               </div>
               <button
+                type="button"
                 onClick={handleModalClose}
                 className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               >
@@ -261,12 +271,10 @@ export default function QuickAddApplication({
               </button>
             </div>
 
-            {/* Lomake */}
             <form
               onSubmit={handleSubmit}
-              className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5"
+              className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5"
             >
-              {/* Osoite osio */}
               <div className="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40 space-y-3">
                 <label className="block text-xs font-semibold text-indigo-900 dark:text-indigo-300">
                   Hakuilmoituksen linkki
@@ -299,7 +307,6 @@ export default function QuickAddApplication({
                   </button>
                 </div>
 
-                {/* JOS TIEDOT ON HAKUONNISTUNEESTI HAKU -> NÄYTETÄÄN 50/50 NAPIT TÄSSÄ */}
                 {dataFetched && !autoFilling && (
                   <div className="flex gap-2 pt-1 animate-in fade-in duration-200">
                     <button
@@ -320,7 +327,6 @@ export default function QuickAddApplication({
                 )}
               </div>
 
-              {/* Vaihtoehto syöttää tiedot käsin ilman automaattitäyttöä */}
               {!showFields && (
                 <div className="text-center pt-1 pb-1">
                   <button
@@ -333,65 +339,63 @@ export default function QuickAddApplication({
                 </div>
               )}
 
-              {/* Skeleton -lataustila */}
               {showFields && autoFilling && (
                 <div className="space-y-5 animate-pulse">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <div className="h-3 w-16 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-16 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                     <div>
-                      <div className="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                     <div>
-                      <div className="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                     <div>
-                      <div className="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                     <div>
-                      <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                     <div>
-                      <div className="h-3 w-28 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div className="h-3 w-28 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                      <div className="h-10 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                     </div>
                   </div>
 
                   <div>
-                    <div className="h-3 w-32 bg-slate-200 dark:bg-slate-800 rounded mb-2"></div>
-                    <div className="h-28 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                    <div className="h-3 w-32 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
+                    <div className="h-28 bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
                   </div>
                 </div>
               )}
 
-              {/* Varsinaiset syötekentät */}
               {showFields && !autoFilling && (
                 <div className="space-y-5 animate-in fade-in duration-300">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -578,7 +582,6 @@ export default function QuickAddApplication({
                     />
                   </div>
 
-                  {/* Normaali painikerivi manuaalisesti täytettäessä */}
                   <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
                     <button
                       type="button"
