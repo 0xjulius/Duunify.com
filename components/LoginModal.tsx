@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -32,8 +33,21 @@ export default function LoginModal({
   // Honeypot-kentän tila boteille
   const [honeypot, setHoneypot] = useState("");
 
+  // Cloudflare Turnstile (@marsidev/react-turnstile)
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileRef = useRef<TurnstileInstance | null>(null);
+
+  const resetTurnstile = useCallback(() => {
+    setTurnstileToken("");
+    turnstileRef.current?.reset();
+  }, []);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      resetTurnstile();
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -44,7 +58,7 @@ export default function LoginModal({
       window.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, resetTurnstile]);
 
   if (!isOpen) return null;
 
@@ -115,6 +129,11 @@ export default function LoginModal({
       return;
     }
 
+    if (turnstileSiteKey && !turnstileToken) {
+      toast.error("Vahvista turvatarkistus ennen rekisteröitymistä.");
+      return;
+    }
+
     setLoading(true);
     setIsRedirecting(false);
 
@@ -124,14 +143,20 @@ export default function LoginModal({
       formData.append("password", password);
       formData.append("fullName", fullName);
       formData.append("company_website", honeypot);
+      if (turnstileToken) {
+        formData.append("cf-turnstile-response", turnstileToken);
+      }
 
       const result = await registerAction(formData);
 
       if (result?.error) {
         setLoading(false);
+        resetTurnstile();
         toast.error(translateAuthError(result.error));
         return;
       }
+
+      resetTurnstile();
 
       if (result?.fake || result?.data?.session) {
         toast.success("Tili luotu onnistuneesti! Tervetuloa 🎉");
@@ -151,6 +176,7 @@ export default function LoginModal({
       }
     } catch (err) {
       setLoading(false);
+      resetTurnstile();
       console.error("Rekisteröitymisessä tapahtui odottamaton virhe:", err);
       toast.error("Rekisteröitymisessä tapahtui virhe. Yritä uudelleen.");
     }
@@ -301,7 +327,10 @@ export default function LoginModal({
                   <SwitchLine
                     prompt="Eikö sinulla ole vielä tunnusta?"
                     action="Luo tunnus"
-                    onClick={() => setMode("register")}
+                    onClick={() => {
+                      resetTurnstile();
+                      setMode("register");
+                    }}
                   />
                 )}
               </FormShell>
@@ -361,7 +390,7 @@ export default function LoginModal({
                     required
                   />
                   <TextField
-                    label="Sähköpostiosoite"
+                    label="Sähköpostiosoite *"
                     name="email"
                     autoComplete="email"
                     type="email"
@@ -372,7 +401,7 @@ export default function LoginModal({
                   />
                   <div>
                     <TextField
-                      label="Salasana"
+                      label="Salasana *"
                       name="password"
                       autoComplete="new-password"
                       type="password"
@@ -394,12 +423,28 @@ export default function LoginModal({
                     onChange={setAcceptTerms}
                   />
 
+                  {turnstileSiteKey && mode === "register" && (
+                    <div className="flex justify-center pt-1">
+                      <Turnstile
+                        ref={turnstileRef}
+                        siteKey={turnstileSiteKey}
+                        options={{ theme: "light" }}
+                        onSuccess={(token) => setTurnstileToken(token)}
+                        onExpire={() => setTurnstileToken("")}
+                        onError={() => setTurnstileToken("")}
+                      />
+                    </div>
+                  )}
+
                   <PrimaryButton
                     label="Luo tunnus"
                     loading={loading}
                     redirecting={isRedirecting}
                     disabled={
-                      !fullName.trim() || !acceptTerms || !meetsRequirements
+                      !fullName.trim() ||
+                      !acceptTerms ||
+                      !meetsRequirements ||
+                      Boolean(turnstileSiteKey && !turnstileToken)
                     }
                   />
                 </form>
@@ -407,7 +452,10 @@ export default function LoginModal({
                   <SwitchLine
                     prompt="Oliko sinulla sittenkin tunnus?"
                     action="Siirry kirjautumiseen"
-                    onClick={() => setMode("login")}
+                    onClick={() => {
+                      resetTurnstile();
+                      setMode("login");
+                    }}
                   />
                 )}
               </FormShell>
