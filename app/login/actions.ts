@@ -16,6 +16,40 @@ async function getClientIp(): Promise<string> {
   return rawIp ? rawIp.split(",")[0].trim() : "127.0.0.1";
 }
 
+async function verifyTurnstileToken(token: string, ip: string): Promise<boolean> {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+
+  if (!secret) {
+    // Salli vain kehityksessä, jos avainta ei ole asetettu; tuotannossa vaadi se.
+    return process.env.NODE_ENV !== "production";
+  }
+
+  if (!token) {
+    return false;
+  }
+
+  const res = await fetch(
+    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        secret,
+        response: token,
+        remoteip: ip,
+      }),
+      cache: "no-store",
+    }
+  );
+
+  if (!res.ok) {
+    return false;
+  }
+
+  const data = (await res.json()) as { success?: boolean };
+  return Boolean(data.success);
+}
+
 export async function loginAction(formData: FormData) {
   const ip = await getClientIp();
 
@@ -80,14 +114,8 @@ export async function loginAction(formData: FormData) {
 export async function registerAction(formData: FormData) {
   const ip = await getClientIp();
 
-  // 1. Upstash Rate Limit for Signups (Protects against account creation spam)
-  const { success: ipSuccess } = await ratelimit.limit(`register_ip_${ip}`);
-  if (!ipSuccess) {
-    return { error: "Liikaa rekisteröitymisiä tästä IP-osoitteesta. Yritä myöhemmin uudelleen." };
-  }
-
-  // 2. Server-side Honeypot Check (Catches automated scripts bypassing client forms)
-  const honeypot = formData.get("company_website") as string;
+  // 1. Server-side Honeypot Check (Catches automated scripts bypassing client forms)
+  const honeypot = String(formData.get("company_website") ?? "").trim();
   if (honeypot) {
     await createLog({
       action: "bot_blocked",
@@ -99,6 +127,33 @@ export async function registerAction(formData: FormData) {
     return { success: true, fake: true };
   }
 
+  // 2. Cloudflare Turnstile verification
+  const turnstileToken = String(
+    formData.get("cf-turnstile-response") ?? ""
+  ).trim();
+  const turnstileValid = await verifyTurnstileToken(turnstileToken, ip);
+
+  if (!turnstileValid) {
+    await createLog({
+      action: "bot_blocked",
+      details: `Botti estetty Turnstile-varmistuksen puuttuessa/epäonnistuttua (IP: ${ip})`,
+      category: "auth",
+      status: "failure",
+    });
+    return {
+      error: "Turvatarkistus epäonnistui. Päivitä tarkistus ja yritä uudelleen.",
+    };
+  }
+
+  // 3. Upstash Rate Limit for Signups (Protects against account creation spam)
+  const { success: ipSuccess } = await ratelimit.limit(`register_ip_${ip}`);
+  if (!ipSuccess) {
+    return {
+      error:
+        "Liikaa rekisteröitymisiä tästä IP-osoitteesta. Yritä myöhemmin uudelleen.",
+    };
+  }
+
   const email = (formData.get("email") as string)?.toLowerCase().trim();
   const password = formData.get("password") as string;
   const fullName = (formData.get("fullName") as string)?.trim();
@@ -107,7 +162,7 @@ export async function registerAction(formData: FormData) {
     return { error: "Kaikki kentät ovat pakollisia." };
   }
 
-  // 3. Name Validation (Blocks gibberish names like "cppquIAkmymlSVIgQjEiIQel")
+  // 4. Name Validation (Blocks gibberish names like "cppquIAkmymlSVIgQjEiIQel")
   const isGibberishName =
     fullName.length > 35 ||
     /^[a-zA-Z0-9]{15,}$/.test(fullName) || // Unbroken alphanumeric string with no spaces
@@ -125,7 +180,7 @@ export async function registerAction(formData: FormData) {
 
   const supabase = await createClient();
 
-  // 4. Create User on Server Side
+  // 5. Create User on Server Side
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
