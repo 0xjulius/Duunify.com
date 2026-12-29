@@ -328,3 +328,14 @@ duunify/
 
 ### Kieli
 Käyttöliittymä on kokonaan suomeksi, kohdeyleisönä suomalaiset työnhakijat ja suomalaiset työpaikkailmoitussivustot.
+
+
+## License
+
+Copyright © 2026 0xjulius.
+All Rights Reserved.
+
+This is proprietary software. Unauthorized copying,
+modification, distribution, or commercial use is prohibited.
+
+See the LICENSE file for details.
